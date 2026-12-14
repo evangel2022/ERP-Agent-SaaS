@@ -1,0 +1,74 @@
+# =============================================================================
+# ERP Agent SaaS — repository guard
+# Prevents accidental commit of secrets, runtime data, build artefacts and
+# large image archives. This file is intentionally additive and inert until the
+# project becomes a git repository (git operations are NOT authorised).
+# =============================================================================
+
+# --- secrets / private configuration -----------------------------------------
+.env
+.env.*
+!.env.example
+deploy/compose/.env
+**/site_config.json
+**/common_site_config.json
+compose_config.txt
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt.private
+
+# --- runtime state and diagnostics -------------------------------------------
+.m1/
+.m1r/
+.u3/
+.research/
+.preview/
+runtime/
+logs/
+*.log
+pull.log
+
+# --- image archives and transfer staging (U-3) --------------------------------
+*.tar
+*.tar.gz
+*.tgz
+*.tar.zst
+artifacts/images/
+image-archives/
+
+# --- build output -------------------------------------------------------------
+node_modules/
+dist/
+build/
+*.bundle.css
+*.bundle.js
+.cache/
+coverage/
+*.tsbuildinfo
+
+# --- python -------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# --- OS / editor noise --------------------------------------------------------
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# --- OSS 0.1.0 runtime database (local SQLite, never commit) ------------------
+apps/erp_agent_saas/server/data/
+*.db
+*.db-wal
+*.db-shm
+
+# --- OSS 0.2.0 generated bootstrap credentials (never commit) -----------------
+bootstrap-credentials.txt
+apps/erp_agent_saas/server/data/bootstrap-credentials.txt
