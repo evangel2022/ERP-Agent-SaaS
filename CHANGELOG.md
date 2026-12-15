@@ -68,7 +68,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Audit page (UI) shows the independent 5-state integrity flags and recovery events.
 
 ### Notes
-- v0.3.2 incident evidence (`docs/oss032-post-audit-001/`) preserved unchanged;
+- v0.3.2 incident evidence is kept in the maintainers' internal records (not published here);
   current audit semantics report CHAIN_VALID but HISTORY_UNKNOWN.
 - Real DeepSeek API calls this milestone: 0 (not authorised). No new costs.
 - Production deployment remains NOT_READY (see DEPLOYMENT_SECURITY.md).
@@ -360,6 +360,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Financial statements
 - WebSocket streaming for agent runs
 - Rate limiting, TLS and production secret management
+
 
 
 

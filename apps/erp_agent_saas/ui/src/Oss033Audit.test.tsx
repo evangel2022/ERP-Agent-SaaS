@@ -32,6 +32,7 @@ describe("OSS 0.3.3 — audit integrity UI", () => {
     const text = document.body.textContent ?? "";
     expect(text).toContain("DATABASE_RECOVERY");
     expect(text).toContain("delete_audit_window");
-    expect(text).toContain("docs/oss032-post-audit-001");
+    expect(text).toContain("evidence/recovery-record-001.md");
   });
 });
+

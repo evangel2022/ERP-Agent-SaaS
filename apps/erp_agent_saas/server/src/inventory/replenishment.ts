@@ -14,7 +14,7 @@
  *   configured — a value the user/tenant explicitly configured
  *                (inventory_procurement_policies)
  *
- * Core formulas (documented in docs/oss030/INVENTORY_INTELLIGENCE.md):
+ * Core formulas (documented in the Inventory Intelligence documentation):
  *
  *   available        = on_hand - allocated + in_transit        [in_transit is counted]
  *   net_demand       = forecast_demand + safety_stock - available
@@ -388,4 +388,5 @@ export function buildDraftApprovalArgs(d: {
       .sort((a, b) => (a.productId < b.productId ? -1 : a.productId > b.productId ? 1 : 0)),
   };
 }
+
 

@@ -11,7 +11,7 @@
  *   - UI page load (measured separately by browser E2E/perf script)
  *
  * Bounded: <=30 samples per endpoint; local only; no real DeepSeek calls.
- * Run: node scripts/perf-benchmark.mjs [--out docs/oss032/PERF_BENCHMARK.json]
+ * Run: node scripts/perf-benchmark.mjs [--out docs/perf-benchmark.json]
  */
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
@@ -143,4 +143,5 @@ if (outIdx !== -1 && process.argv[outIdx + 1]) {
   writeFileSync(outPath, JSON.stringify(results, null, 2), "utf8");
 }
 console.log(JSON.stringify(results, null, 2));
+
 

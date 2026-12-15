@@ -100,7 +100,7 @@ describe("P0 audit — system maintenance & recovery events", () => {
       recoveryOperation: "delete_audit_window",
       reason: "v0.3.2 事故恢复：清理测试窗口审计",
       affectedScope: "audit_events ts>=2026-12-14T15:00Z; sessions; login_attempts",
-      evidenceReference: "docs/oss032-post-audit-001/INCIDENT_TIMELINE.md",
+      evidenceReference: "evidence/recovery-record-001.md",
       previousChainStatus: "CHAIN_VALID",
       resultingChainStatus: "CHAIN_VALID",
       integrityStatus: "HISTORY_UNKNOWN",
@@ -109,7 +109,7 @@ describe("P0 audit — system maintenance & recovery events", () => {
     expect(rec.data.event.eventType).toBe("DATABASE_RECOVERY");
     expect(rec.data.event.recoveryOperation).toBe("delete_audit_window");
     expect(rec.data.event.affectedScope).toContain("audit_events");
-    expect(rec.data.event.evidenceReference).toContain("oss032-post-audit-001");
+    expect(rec.data.event.evidenceReference).toContain("recovery-record-001");
     expect(rec.data.event.actorKind).toBe("admin");
 
     // business chain must NOT gain a row (recovery event never enters history)
@@ -317,6 +317,7 @@ describe("P0 audit — failure handling", () => {
     expect(() => recordSystemEvent({ scope: "global", eventType: null as never, actor: "system", affectedScope: "x" })).toThrow();
   });
 });
+
 
 
 

@@ -22,7 +22,7 @@ available and released, we will credit reporters who wish to be named.
 
 ## Scope note for OSS 0.3.4
 
-OSS 0.2.1 is a **local-first MVP** (see docs/oss020-remediation-001/):
+This is a **local-first open-source beta**:
 
 - **simple login policy**: local/demo installs use the published demo accounts
   `admin@northwind.local / admin12345` and `…/ demo12345` (scrypt-hashed) with **no forced
@@ -63,7 +63,9 @@ Do not expose a local/demo server on a public network; use `DEPLOYMENT_MODE=prod
 The Agent Runtime permanently blocks — before the allow-list and regardless of
 any approval — payment/transfer/bank operations, privilege escalation, admin
 changes, arbitrary SQL/shell/Python, and audit deletion/tampering. See
-[docs/oss020/AGENT_RUNTIME.md](docs/oss020/AGENT_RUNTIME.md).
+[Features & Agent / Approvals](docs/oss034-milestone-001/FEATURES_AND_AGENT.md).
+
+
 
 
 

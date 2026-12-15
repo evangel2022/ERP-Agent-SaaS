@@ -267,7 +267,7 @@ sha256sum -c SHA256SUMS-v0.3.4.txt
 - **生产就绪度：NOT_READY**（见上）。
 - **离线安装器：未内建**（未实测无网络 `npm ci --offline`）。
 - **未实现**：TLS/MFA/SSO/网关限流/多实例高可用/备份调度。
-- **v0.3.2 数据事故**：曾发生测试误写本机真实数据库的事故，并在审计程序下恢复；恢复无法证明字节级一致与历史审计完整——详见 [`docs/oss032-post-audit-001/`](docs/oss032-post-audit-001/POST_AUDIT_REPORT.md)。审计语义返回 `CHAIN_VALID + HISTORY_UNKNOWN`，从不宣称"历史完整"。
+- **v0.3.2 数据事故**：曾发生测试误写本机真实数据库的事故，并在审计程序下恢复；恢复无法证明字节级一致与历史审计完整。审计语义返回 `CHAIN_VALID + HISTORY_UNKNOWN`，从不宣称"历史完整"。（详细事故调查材料由维护者内部留存，不在本仓库公开。）
 
 ---
 
@@ -281,7 +281,6 @@ sha256sum -c SHA256SUMS-v0.3.4.txt
 - [开发者指南](docs/oss034-milestone-001/DEVELOPER_GUIDE.md)
 - [离线部署评估](docs/oss034-milestone-001/OFFLINE_DEPLOYMENT.md)
 - [部署安全说明](docs/oss033-milestone-001/DEPLOYMENT_SECURITY.md)
-- [v0.3.4 里程碑验收报告](docs/oss034-milestone-001/MILESTONE_SUMMARY.md)
 - [审计完整性与恢复事件机制](docs/oss033-milestone-001/AUDIT_INTEGRITY.md)
 - [测试隔离](docs/oss033-milestone-001/TEST_ISOLATION.md)
 - [开发脚本治理](docs/oss033-milestone-001/DEV_SCRIPTS.md)
@@ -319,7 +318,7 @@ apps/erp_agent_saas/
     scripts/        隔离 E2E 与性能脚本
 scripts/            start.ps1 / stop.ps1 / status.ps1 / package-rc.mjs
 assets/images/      Hero 横幅与真实产品截图
-docs/               里程碑报告、审计与设计文档
+docs/               用户与开发者指南
 dev-tools/          仅开发用脚本（不随发布包；默认拒绝执行）
 release/            本地发行候选与校验文件
 ```
@@ -335,3 +334,4 @@ Apache License 2.0 —— 见 [LICENSE](LICENSE)。第三方依赖声明：[THIR
 **作者：** Lei Meng · **邮箱：** [evangel2022@163.com](mailto:evangel2022@163.com)
 
 [English](README.md)
+

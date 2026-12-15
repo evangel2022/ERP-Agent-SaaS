@@ -92,3 +92,11 @@ apps/erp_agent_saas/data/
 
 # --- OSS 0.3.4: local runtime state of scripts/start.ps1 ------------------------
 .runtime/
+
+# --- OSS 0.3.4 cleanup: internal PDF/report artefacts kept locally -----------
+# Maintainer-only release / audit reports are kept on the developer machine and
+# are NOT part of the public repository.
+docs/oss034-milestone-001/OPEN_SOURCE_RELEASE_REPORT.md
+docs/oss033-milestone-001/MILESTONE_SUMMARY.md
+docs/oss033-milestone-001/TEST_REPORT.md
+docs/oss034-milestone-001/MILESTONE_SUMMARY.md

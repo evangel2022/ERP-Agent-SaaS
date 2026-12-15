@@ -144,7 +144,7 @@ function defaultPayload(path: string, _method?: string): unknown {
       recoveryEvents: [{
         id: "se1", scope: "global", chainSeq: 1, eventType: "DATABASE_RECOVERY", occurredAt: now(),
         actor: "admin@northwind.local", actorKind: "admin", recoveryOperation: "delete_audit_window",
-        reason: "事故恢复", affectedScope: "audit_events ts>=...", evidenceReference: "docs/oss032-post-audit-001/INCIDENT_TIMELINE.md",
+        reason: "事故恢复", affectedScope: "audit_events ts>=...", evidenceReference: "evidence/recovery-record-001.md",
         integrityStatus: "HISTORY_UNKNOWN",
       }],
       systemChain: { scope: "global", ok: true, rows: 1 },
@@ -165,7 +165,7 @@ function defaultPayload(path: string, _method?: string): unknown {
       recoveryEvents: [{
         id: "se1", scope: "global", chainSeq: 1, eventType: "DATABASE_RECOVERY", occurredAt: now(),
         actor: "admin@northwind.local", actorKind: "admin", recoveryOperation: "delete_audit_window",
-        reason: "事故恢复", affectedScope: "audit_events ts>=...", evidenceReference: "docs/oss032-post-audit-001/INCIDENT_TIMELINE.md",
+        reason: "事故恢复", affectedScope: "audit_events ts>=...", evidenceReference: "evidence/recovery-record-001.md",
         integrityStatus: "HISTORY_UNKNOWN",
       }],
       systemChain: { scope: "global", ok: true, rows: 1 },
@@ -437,6 +437,7 @@ export function installTestAuth(): void {
     JSON.stringify({ id: "u1", email: "admin@northwind.local", name: "张雷", role: "admin" }),
   );
 }
+
 
 
 

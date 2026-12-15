@@ -39,7 +39,7 @@ function requireNoBackdatedTime(body: Record<string, unknown>): void {
 
 function requireValidEvidence(body: Record<string, unknown>): string {
   const ref = str(body, "evidenceReference", { optional: true }) || "";
-  if (!ref.trim()) throw badRequest("evidenceReference 必填（指向事故/恢复证据，如 docs/oss032-post-audit-001/）");
+  if (!ref.trim()) throw badRequest("evidenceReference 必填（指向事故/恢复证据文件或记录标识）");
   if (ref.length > 500) throw badRequest("evidenceReference 过长");
   return ref;
 }
@@ -135,3 +135,4 @@ export function registerSystemEventRoutes(): void {
     return { event: result.event, duplicate: result.duplicate };
   }, { perm: "write:audit-system" });
 }
+

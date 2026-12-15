@@ -68,14 +68,21 @@ function copyTree(src, dst, { includeDist = false } = {}) {
 for (const f of ["README.md", "README.zh-CN.md", "CHANGELOG.md", "SECURITY.md", "LICENSE", "CONTRIBUTING.md", "THIRD_PARTY_NOTICES.md", ".env.example", ".gitignore"]) {
   if (existsSync(join(ROOT, f))) cpSync(join(ROOT, f), join(srcStage, f));
 }
-// Include the release-relevant docs subset only (keep the RC lean; the full
-// docs/ history with screenshots stays in the source repository).
-const DOC_SUBSET = ["docs/oss030", "docs/oss031", "docs/oss032", "docs/oss032-post-audit-001", "docs/oss033-milestone-001", "docs/oss034-milestone-001", "assets/images"];
+// Include only the user/developer-facing docs (internal audit/test/milestone
+// reports are NOT shipped and NOT public). See docs/oss034-milestone-001 and
+// docs/oss033-milestone-001.
+const DOC_SUBSET = ["docs/oss033-milestone-001", "docs/oss034-milestone-001", "assets/images"];
+const INTERNAL_DOC_FILES = new Set(["MILESTONE_SUMMARY.md", "TEST_REPORT.md", "OPEN_SOURCE_RELEASE_REPORT.md"]);
 for (const d of ["scripts", "apps", "assets"]) {
   if (existsSync(join(ROOT, d))) copyTree(join(ROOT, d), join(srcStage, d), { includeDist: false });
 }
 for (const d of DOC_SUBSET) {
-  if (existsSync(join(ROOT, d))) cpSync(join(ROOT, d), join(srcStage, d), { recursive: true, force: true });
+  if (!existsSync(join(ROOT, d))) continue;
+  cpSync(join(ROOT, d), join(srcStage, d), {
+    recursive: true,
+    force: true,
+    filter: (p) => !INTERNAL_DOC_FILES.has(p.split(/[\\/]/).pop() ?? ""),
+  });
 }
 
 // ---------------- deploy RC (source + prebuilt dist) ----------------

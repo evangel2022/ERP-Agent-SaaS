@@ -56,7 +56,7 @@ Copy-Item ".\backup-<时间戳>\erp-agent-saas.db*" ".\apps\erp_agent_saas\serve
 - 恢复/维护事件应通过**独立系统事件账本**记录（`POST /api/system-events/recovery`，仅 admin，需 `evidenceReference`/`affectedScope`/`reason`；不接受回溯时间戳）。
 - 恢复事件**不会**进入业务审计链、**不会**覆盖审计锚点。
 - 审计完整性：`GET /api/audit/integrity` 返回 5 个独立状态；恢复/异常后通常为 `CHAIN_VALID + HISTORY_UNKNOWN`（**不能**宣称历史完整）。
-- v0.3.2 曾发生真实数据库被测试污染并恢复的事故；其恢复无法证明字节级一致与历史审计完整（详见 `docs/oss032-post-audit-001/`）。
+- v0.3.2 曾发生真实数据库被测试污染并恢复的事故；其恢复无法证明字节级一致与历史审计完整（详细调查材料由维护者内部留存）。
 
 ## 5. 测试隔离（不要用真实库跑测试）
 
@@ -68,3 +68,4 @@ Copy-Item ".\backup-<时间戳>\erp-agent-saas.db*" ".\apps\erp_agent_saas\serve
 - 无自动备份调度/复制（未实现）。
 - 无时间点恢复（PITR）。
 - 单机 SQLite，无高可用。
+

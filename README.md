@@ -267,7 +267,7 @@ Production deployment requires you to configure HTTPS, access control and backup
 - **Production readiness: NOT_READY** (see above).
 - **Offline installer: not built in** (no-network `npm ci --offline` not tested).
 - **Not implemented:** TLS/MFA/SSO/gateway rate limiting/multi-instance HA/backup scheduling.
-- **v0.3.2 data incident:** a test once wrote to the real local DB and was restored under audited procedures; recovery could not prove byte-level equality or complete audit history — see [`docs/oss032-post-audit-001/`](docs/oss032-post-audit-001/POST_AUDIT_REPORT.md). The audit semantics report `CHAIN_VALID + HISTORY_UNKNOWN`, never "history complete".
+- **v0.3.2 data incident:** a test once wrote to the real local DB and was restored under audited procedures; recovery could not prove byte-level equality or complete audit history. The audit semantics report `CHAIN_VALID + HISTORY_UNKNOWN`, never "history complete". (The detailed incident investigation is kept in the maintainers' internal records and is not published in this repository.)
 
 ---
 
@@ -281,7 +281,6 @@ Production deployment requires you to configure HTTPS, access control and backup
 - [Developer Guide](docs/oss034-milestone-001/DEVELOPER_GUIDE.md)
 - [Offline Deployment](docs/oss034-milestone-001/OFFLINE_DEPLOYMENT.md)
 - [Deployment Security](docs/oss033-milestone-001/DEPLOYMENT_SECURITY.md)
-- [v0.3.4 Milestone Report](docs/oss034-milestone-001/MILESTONE_SUMMARY.md)
 - [Audit Integrity & Recovery Events](docs/oss033-milestone-001/AUDIT_INTEGRITY.md)
 - [Test Isolation](docs/oss033-milestone-001/TEST_ISOLATION.md)
 - [Dev Scripts Governance](docs/oss033-milestone-001/DEV_SCRIPTS.md)
@@ -319,7 +318,7 @@ apps/erp_agent_saas/
     scripts/        isolated E2E and perf scripts
 scripts/            start.ps1 / stop.ps1 / status.ps1 / package-rc.mjs
 assets/images/      Hero banner and real product screenshots
-docs/               milestone reports, audit and design documents
+docs/               user and developer guides
 dev-tools/          developer-only scripts (not shipped in the release; refuse to run by default)
 release/            local release candidates and checksum files
 ```
@@ -335,3 +334,4 @@ Apache License 2.0 — see [LICENSE](LICENSE). Third-party dependency notices: [
 **Author:** Lei Meng · **Email:** [evangel2022@163.com](mailto:evangel2022@163.com)
 
 [简体中文](README.zh-CN.md)
+

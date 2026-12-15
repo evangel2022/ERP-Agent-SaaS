@@ -13,7 +13,7 @@
  *   node scripts/deepseek-online-check.mjs            (reads key from User env)
  *
  * Output: a JSON summary to stdout (no secrets) and, if --out is passed, to
- * a file under docs/oss031/ (also secret-free).
+ * a file under docs/ (also secret-free).
  */
 // OSS 0.3.3 (P2): real DeepSeek API calls are NOT run by default. Explicit opt-in required.
 if (!process.argv.includes("--allow-real-api")) {
@@ -232,6 +232,7 @@ console.log(JSON.stringify({
     content: c.content ?? undefined,
   })),
 }, null, 2));
+
 
 
 
