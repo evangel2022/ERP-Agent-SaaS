@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, LogIn, ShieldCheck } from "lucide-react";
 import { RobotAvatar } from "../components/copilot/RobotAvatar";
 import { ApiError, request, setStoredUser, setToken } from "../lib/http";
@@ -31,6 +31,17 @@ export function LoginPage({
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState<string>("");
+
+  useEffect(() => {
+    let alive = true;
+    // OSS 0.3.4: show the running API version (public /api/health) on the login screen.
+    fetch(`${(window as unknown as { __API_BASE__?: string }).__API_BASE__ ?? "http://127.0.0.1:8787"}/api/health`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (alive && d?.version) setVersion(String(d.version)); })
+      .catch(() => { /* non-fatal */ });
+    return () => { alive = false; };
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,8 +140,12 @@ export function LoginPage({
             <span className="mono"> DEMO_PASSWORD</span> 可覆盖）。账号均以 scrypt 哈希存储；身份认证、RBAC 与租户隔离由后端校验。
             <strong>生产部署</strong>请设置 <span className="mono">DEPLOYMENT_MODE=production</span> 并提供自己的管理员口令，切勿在公网使用演示口令。
           </p>
+          {version ? (
+            <p className="login-hint__note" data-testid="login-version">ERP Agent SaaS · 版本 <span className="mono">v{version}</span></p>
+          ) : null}
         </div>
       </div>
     </div>
   );
 }
+

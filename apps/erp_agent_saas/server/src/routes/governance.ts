@@ -3,6 +3,7 @@ import { getRoute, postRoute } from "../http.js";
 import { all, get } from "../db/client.js";
 import { requirePermission } from "../lib/auth.js";
 import { listAudit, verifyAuditChain } from "../lib/audit.js";
+import { verifyAuditIntegrity } from "../lib/audit-integrity.js";
 import { asObject, str } from "../lib/validate.js";
 import { toYuan, nowIso } from "../lib/util.js";
 import { answerQuestion, type CopilotContext } from "../agent/copilot.js";
@@ -13,7 +14,8 @@ export function registerGovernanceRoutes(): void {
     const t = ctx.session!.tenantId;
     const limit = Math.min(500, Number(ctx.query.get("limit") ?? 200));
     const events = listAudit(t, limit);
-    return { events, chain: verifyAuditChain(t) };
+    // OSS 0.3.3: chain.ok stays for legacy callers; integrity exposes the 5 states
+    return { events, chain: verifyAuditChain(t), integrity: verifyAuditIntegrity(t) };
   }, { perm: "read:audit" });
 
   // --------------------------------------------------------------- users
@@ -165,3 +167,4 @@ const PERMISSIONS_TABLE: Record<string, string[]> = {
   warehouse: ["read:all", "write:stock", "write:orders", "read:audit"],
   agent_operator: ["read:all", "run:agent", "read:audit"],
 };
+

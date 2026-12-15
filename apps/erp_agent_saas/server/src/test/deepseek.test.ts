@@ -305,3 +305,95 @@ describe("DeepSeek provider", () => {
     expect(elapsed).toBeGreaterThanOrEqual(900);
   });
 });
+
+describe("DeepSeek provider — OSS 0.3.1 tool calling & JSON mode (mock)", () => {
+  it("12. tools are sent in the request payload and tool_calls are parsed from the response", async () => {
+    plan = [{
+      kind: "json", status: 200,
+      body: {
+        model: "deepseek-chat",
+        choices: [{
+          finish_reason: "tool_calls",
+          message: {
+            role: "assistant", content: "",
+            tool_calls: [{
+              id: "call_1", type: "function",
+              function: { name: "inventory.analyze_risk", arguments: "{\"risk\":\"all\"}" },
+            }],
+          },
+        }],
+        usage: { prompt_tokens: 50, completion_tokens: 20, total_tokens: 70 },
+      },
+    }];
+    const p = makeProvider();
+    const res = await p.complete({
+      messages: [{ role: "user", content: "分析库存风险" }],
+      tools: [{
+        type: "function",
+        function: { name: "inventory.analyze_risk", description: "库存风险分析", parameters: { type: "object", properties: {} } },
+      }],
+    });
+    // payload included tools
+    expect(calls.length).toBe(1);
+    expect(calls[0].body.tools?.[0]?.function?.name).toBe("inventory.analyze_risk");
+    // response parsed tool call
+    expect(res.toolCalls?.length).toBe(1);
+    expect(res.toolCalls![0].function.name).toBe("inventory.analyze_risk");
+    expect(JSON.parse(res.toolCalls![0].function.arguments)).toEqual({ risk: "all" });
+    expect(res.finishReason).toBe("tool_calls");
+  });
+
+  it("13. JSON response format is sent when requested", async () => {
+    plan = [okReply()];
+    const p = makeProvider();
+    await p.complete({
+      messages: [{ role: "user", content: "return json" }],
+      responseFormat: "json",
+    });
+    expect(calls[0].body.response_format).toEqual({ type: "json_object" });
+  });
+
+  it("14. tool response messages are mapped with tool_call_id; assistant tool_calls mapped back", async () => {
+    plan = [okReply()];
+    const p = makeProvider();
+    await p.complete({
+      messages: [
+        { role: "user", content: "分析库存" },
+        { role: "assistant", content: "", toolCalls: [{ id: "call_1", type: "function", function: { name: "inventory.analyze_risk", arguments: "{}" } }] },
+        { role: "tool", toolCallId: "call_1", content: "{\"summary\":{}}" },
+      ],
+    });
+    const msgs = calls[0].body.messages;
+    expect(msgs[1].tool_calls?.[0]?.function?.name).toBe("inventory.analyze_risk");
+    expect(msgs[2].role).toBe("tool");
+    expect(msgs[2].tool_call_id).toBe("call_1");
+  });
+
+  it("15. response with neither content nor tool_calls → BAD_RESPONSE", async () => {
+    plan = [{ kind: "json", status: 200, body: { model: "x", choices: [{ message: { role: "assistant", content: "" } }] } }];
+    const p = makeProvider();
+    await expect(p.complete({ messages: [{ role: "user", content: "hi" }] })).rejects.toMatchObject({ code: "BAD_RESPONSE" });
+  });
+});
+
+describe("DeepSeek provider — OSS 0.3.1 tool_call_id mapping (regression for real 422)", () => {
+  it("16. wireMessages emits tool_call_id for a camelCase toolCallId (prevents DeepSeek 422)", async () => {
+    const { wireMessages } = await import("../llm/deepseek.js");
+    const wire = wireMessages([
+      { role: "user", content: "hi" },
+      { role: "assistant", content: "", toolCalls: [{ id: "call_abc", type: "function", function: { name: "f", arguments: "{}" } }] },
+      { role: "tool", toolCallId: "call_abc", content: "{}" },
+    ]);
+    expect(wire[2].role).toBe("tool");
+    expect(wire[2].tool_call_id).toBe("call_abc");
+    const tc = (wire[1].tool_calls as Array<{ id?: string }> | undefined)?.[0];
+    expect(tc?.id).toBe("call_abc");
+  });
+
+  it("17. a tool message without toolCallId is still sent (but callers should always set it)", async () => {
+    const { wireMessages } = await import("../llm/deepseek.js");
+    const wire = wireMessages([{ role: "tool", content: "{}" }]);
+    expect(wire[0].tool_call_id).toBeUndefined();
+  });
+});
+

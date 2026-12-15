@@ -1,0 +1,39 @@
+{
+  "startedAt": "2026-12-14T15:44:58.922Z",
+  "runsPerPage": 3,
+  "pages": {
+    "overview": {
+      "expect": "企业经营总览",
+      "samples": 3,
+      "p50": 112,
+      "p95": 112,
+      "min": 109,
+      "max": 112
+    },
+    "inventory-intelligence": {
+      "expect": "库存智能分析",
+      "samples": 3,
+      "p50": 110,
+      "p95": 110,
+      "min": 110,
+      "max": 110
+    },
+    "agent": {
+      "expect": "Agent",
+      "samples": 3,
+      "p50": 110,
+      "p95": 112,
+      "min": 109,
+      "max": 112
+    },
+    "parties": {
+      "expect": "客户与供应商",
+      "samples": 3,
+      "p50": 111,
+      "p95": 113,
+      "min": 110,
+      "max": 113
+    }
+  },
+  "finishedAt": "2026-12-14T15:45:08.319Z"
+}

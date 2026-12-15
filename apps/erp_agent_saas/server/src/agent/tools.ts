@@ -9,6 +9,8 @@ import { applyStockMovement } from "../routes/stock.js";
 import { get, run, all, withTransaction } from "../db/client.js";
 import { createApproval, consumeApproval } from "../routes/approvals.js";
 import { nowIso, uuid, toYuan, toCents } from "../lib/util.js";
+import { analyzeInventoryRisk, replenishmentSuggestions } from "../inventory/service.js";
+import { createDraft, executeDraft, loadDraft } from "../inventory/purchase-drafts.js";
 
 export type Risk = "R0" | "R1" | "R2" | "R3";
 
@@ -344,6 +346,160 @@ export const TOOLS: ToolDef[] = [
       return {
         summary: `${recommended.length} 项待审批，已生成处理建议（仅建议，不自动决策）`,
         data: { pending: recommended.length, recommendations: recommended },
+      };
+    },
+  },
+  // --------------------------------------------- OSS 0.3.0 inventory intel --
+  {
+    name: "inventory.analyze_risk",
+    title: "库存风险分析",
+    risk: "R0",
+    requiresApproval: false,
+    inputSchema: {
+      type: "object",
+      properties: {
+        warehouseId: { type: "string", description: "仓库 ID（可选）" },
+        category: { type: "string", description: "物料分类（可选）" },
+        risk: { type: "string", enum: ["all", "risk", "out_of_stock", "low", "excess", "ok", "unknown"] },
+      },
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      properties: { summary: { type: "object" }, risk: { type: "array" } },
+    },
+    execute: (ctx, args) => {
+      const result = analyzeInventoryRisk(ctx.tenantId, {
+        warehouseId: args.warehouseId ? String(args.warehouseId) : undefined,
+        category: args.category ? String(args.category) : undefined,
+        risk: args.risk ? String(args.risk) : undefined,
+      });
+      const risk = result.items.filter((i) => i.risk === "out_of_stock" || i.risk === "low");
+      return {
+        summary: `库存风险分析：共 ${result.summary.total} 条库存记录，缺货 ${result.summary.out_of_stock}、低库存 ${result.summary.low}、积压 ${result.summary.excess}`,
+        data: {
+          generatedAt: result.generatedAt,
+          summary: result.summary,
+          risk: risk.map((i) => ({
+            productId: i.productId, warehouseId: i.warehouseId, sku: i.sku, name: i.name,
+            onHand: i.onHand, allocated: i.allocated, inTransit: i.inTransit, available: i.available,
+            reorderPoint: i.reorderPoint, suggestedQty: i.suggestedQty, risk: i.risk,
+            demandBasis: i.demandBasis,
+          })),
+        },
+      };
+    },
+  },
+  {
+    name: "inventory.compute_replenishment",
+    title: "计算补货建议",
+    risk: "R0",
+    requiresApproval: false,
+    inputSchema: {
+      type: "object",
+      properties: {
+        warehouseId: { type: "string", description: "仓库 ID（可选）" },
+        category: { type: "string", description: "物料分类（可选）" },
+      },
+      additionalProperties: false,
+    },
+    outputSchema: { type: "object", properties: { suggestions: { type: "array" } } },
+    execute: (ctx, args) => {
+      const result = replenishmentSuggestions(ctx.tenantId, {
+        warehouseId: args.warehouseId ? String(args.warehouseId) : undefined,
+        category: args.category ? String(args.category) : undefined,
+      });
+      const top = result.items.slice(0, 20).map((i) => ({
+        productId: i.productId, warehouseId: i.warehouseId, sku: i.sku, name: i.name,
+        suggestedQty: i.suggestedQty, netDemand: i.netDemand, available: i.available,
+        inTransit: i.inTransit, safetyStock: i.safetyStock,
+        minOrderQty: i.minOrderQty, packMultiple: i.packMultiple,
+        risk: i.risk, demandBasis: i.demandBasis,
+        unit: i.unit,
+        basis: i.basis.map((b) => ({ key: b.key, value: b.value, provenance: b.provenance })),
+        missing: i.missing,
+      }));
+      return {
+        summary: `计算得到 ${result.count} 条补货建议（规则型/可解释；不落库）`,
+        data: { generatedAt: result.generatedAt, count: result.count, suggestions: top },
+      };
+    },
+  },
+  {
+    name: "purchasing.create_purchase_draft",
+    title: "创建采购草稿（内部）",
+    risk: "R2",
+    requiresApproval: true,
+    inputSchema: {
+      type: "object",
+      properties: {
+        supplierId: { type: "string", description: "供应商 ID" },
+        warehouseId: { type: "string", description: "仓库 ID" },
+        items: { type: "array", description: "采购明细" },
+        note: { type: "string" },
+        idempotencyKey: { type: "string" },
+      },
+      required: ["supplierId", "warehouseId", "items"],
+      additionalProperties: false,
+    },
+    execute: (ctx, args) => {
+      const items = Array.isArray(args.items) ? (args.items as Array<Record<string, unknown>>) : [];
+      if (items.length === 0) throw new Error("采购草稿至少需要一行明细");
+      const result = createDraft({
+        tenantId: ctx.tenantId, actor: ctx.actor,
+        supplierId: String(args.supplierId ?? ""),
+        warehouseId: String(args.warehouseId ?? ""),
+        note: args.note ? String(args.note) : undefined,
+        idempotencyKey: args.idempotencyKey ? String(args.idempotencyKey) : undefined,
+        items: items.map((it) => ({
+          productId: String(it.productId ?? ""),
+          qty: Number(it.qty ?? 0),
+          unitPriceCents: it.unitPriceCents === null || it.unitPriceCents === undefined ? null : Number(it.unitPriceCents),
+          note: it.note ? String(it.note) : undefined,
+        })),
+      });
+      return {
+        summary: `已创建采购草稿 ${result.draft.number}（${result.draft.items?.length ?? 0} 行，内部草稿，未向供应商下单）`,
+        data: { draftId: result.draft.id, number: result.draft.number, status: result.draft.status, created: result.created, duplicate: result.duplicate ?? false },
+      };
+    },
+  },
+  {
+    name: "purchasing.execute_purchase_draft",
+    title: "执行已审批采购草稿",
+    risk: "R2",
+    requiresApproval: true,
+    inputSchema: {
+      type: "object",
+      properties: {
+        draftId: { type: "string", description: "采购草稿 ID" },
+        supplierId: { type: "string" },
+        warehouseId: { type: "string" },
+        currency: { type: "string" },
+        totalCents: { type: "number" },
+        items: { type: "array" },
+      },
+      required: ["draftId"],
+      additionalProperties: true,
+    },
+    execute: (ctx, args) => {
+      // Approval binding is validated by executeTool (tool + args digest) before this runs.
+      const draftId = String(args.draftId ?? "");
+      const draft = loadDraft(ctx.tenantId, draftId);
+      if (!draft) throw new Error("采购草稿不存在");
+      if (draft.status !== "approved") throw new Error(`采购草稿状态为 ${draft.status}，需先审批通过`);
+      const approvalId = draft.approvalId;
+      if (!approvalId) throw new Error("采购草稿缺少审批记录");
+      const result = executeDraft({ tenantId: ctx.tenantId, actor: ctx.actor, draftId, approvalId });
+      return {
+        summary: `已执行采购草稿 ${draft.number} → 本地采购单 ${result.draft.purchaseOrderId ? "已创建(draft)" : ""}（未向供应商发送）`,
+        data: {
+          draftId, status: result.draft.status,
+          purchaseOrderId: result.purchaseOrderId,
+          purchaseOrderStatus: "draft",
+          duplicate: result.duplicate ?? false,
+          result: result.draft.resultJson ? JSON.parse(result.draft.resultJson) : null,
+        },
       };
     },
   },

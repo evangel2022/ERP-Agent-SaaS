@@ -114,7 +114,32 @@ export interface AuditEvent {
   event: string; object?: string | null; detail?: string | null;
   decisionId?: string | null; prevHash?: string; hash: string;
 }
-export interface AuditResponse { events: AuditEvent[]; chain: { ok: boolean; checked: number; brokenAt?: number } }
+export interface AuditIntegrityFlags {
+  CHAIN_VALID: boolean; HISTORY_COMPLETE: boolean; HISTORY_UNKNOWN: boolean;
+  INTEGRITY_BROKEN: boolean; RECOVERY_RECORDED: boolean;
+}
+export interface SystemEventRow {
+  id: string; scope: string; chainSeq: number; eventType: string; occurredAt: string;
+  actor: string; actorKind: string; tenantId?: string | null;
+  recoveryOperation?: string | null; reason?: string | null; affectedScope?: string | null;
+  evidenceReference?: string | null; previousChainStatus?: string | null;
+  resultingChainStatus?: string | null; integrityStatus?: string | null;
+  prevHash?: string; hash?: string; createdAt?: string;
+}
+export interface AuditIntegrityResponse {
+  tenantId: string;
+  statuses: string[];
+  flags: AuditIntegrityFlags;
+  chain: { ok: boolean; checked: number; brokenAt?: number; reason?: string };
+  historyNote: string;
+  recoveryEvents: SystemEventRow[];
+  systemChain?: { scope: string; ok: boolean; rows: number };
+}
+export interface AuditResponse {
+  events: AuditEvent[];
+  chain: { ok: boolean; checked: number; brokenAt?: number };
+  integrity?: AuditIntegrityResponse;
+}
 
 export interface UserRow { id: string; email: string; name: string; role: string; department?: string | null; active: boolean; lastLoginAt?: string | null; createdAt: string }
 export interface UsersResponse { users: UserRow[]; roles: Array<{ role: string; permissions: string[] }> }
@@ -288,6 +313,7 @@ export const agentApi = {
 
 export const auditApi = {
   list: (limit = 200) => request<AuditResponse>(`/api/audit?limit=${limit}`),
+  integrity: () => request<AuditIntegrityResponse>("/api/audit/integrity"),
 };
 
 export const usersApi = {
@@ -478,3 +504,125 @@ export const aiApi = {
     request<{ degraded?: boolean; mode?: string; provider?: string; llmError?: { code: string; message: string }; text?: string; answer?: unknown }>(
       "/api/ai/analyze", { method: "POST", body: { question, context, mode } }),
 };
+
+// ================================================================ OSS 0.3.0
+// Inventory Intelligence — types + API client
+// ================================================================
+
+export interface InventoryBasisItem {
+  key: string; label: string; value: number | string | null;
+  unit?: string; provenance: "verified" | "missing" | "assumption" | "configured"; note?: string;
+}
+export interface ReplenishmentSuggestion {
+  productId: string; warehouseId: string; sku: string; name: string;
+  category?: string | null; unit?: string | null;
+  onHand: number; allocated: number; available: number; onHandOnly: number;
+  reorderPoint: number; inTransit: number; safetyStock: number; netDemand: number;
+  suggestedQty: number; minOrderQty: number; packMultiple: number;
+  leadDays: number | null; recentDemandQty: number | null; demandWindowDays: number | null;
+  demandBasis: "rule" | "history"; risk: string;
+  reasons: { safetyStock: string; minOrderQty: string; packMultiple: string; inTransit: string; decision: string };
+  basis: InventoryBasisItem[];
+  budgetEstimateYuan: number | null;
+  missing: string[];
+}
+export interface InventoryRiskAnalysis {
+  generatedAt: string; dataSources: string[]; assumptions: string[];
+  filters: { warehouseId: string | null; category: string | null; risk: string | null };
+  summary: { out_of_stock: number; low: number; excess: number; ok: number; unknown: number; total: number };
+  items: ReplenishmentSuggestion[];
+  riskLevels: Array<{ key: string; label: string; count: number }>;
+  warehouses: Array<{ id: string; code: string; name: string }>;
+}
+export interface PurchaseDraftItem {
+  id: string; productId: string; sku?: string | null; productName?: string | null;
+  qty: number; unitPrice: number | null; unitPriceCents: number | null;
+  amount: number; amountCents: number; pricingStatus: string; note?: string | null;
+}
+export interface PurchaseDraft {
+  id: string; number: string; supplierId: string; supplierName?: string | null;
+  warehouseId: string; warehouseCode?: string | null; status: string; currency: string;
+  total: number; totalCents: number; pricingComplete: boolean;
+  note?: string | null; approvalId?: string | null; approvalDigest?: string | null;
+  purchaseOrderId?: string | null; result?: { purchaseOrderStatus?: string; stockChanged?: boolean; note?: string } | null;
+  error?: string | null; createdBy: string; createdAt: string; updatedAt: string; executedAt?: string | null;
+  items?: PurchaseDraftItem[];
+}
+export interface ProcurementPolicy {
+  productId: string; sku?: string | null; productName?: string | null;
+  warehouseId: string; warehouseCode?: string | null;
+  safetyStock: number; minOrderQty: number; packMultiple: number;
+  preferredSupplierId?: string | null; leadDaysOverride?: number | null;
+}
+
+export const inventoryIntelligenceApi = {
+  risk: (params?: { warehouseId?: string; category?: string; risk?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.warehouseId) qs.set("warehouseId", params.warehouseId);
+    if (params?.category) qs.set("category", params.category);
+    if (params?.risk) qs.set("risk", params.risk);
+    return request<InventoryRiskAnalysis>(`/api/inventory/intelligence/risk${qs.toString() ? "?" + qs : ""}`);
+  },
+  replenishment: (params?: { warehouseId?: string; category?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.warehouseId) qs.set("warehouseId", params.warehouseId);
+    if (params?.category) qs.set("category", params.category);
+    return request<{ generatedAt: string; count: number; items: ReplenishmentSuggestion[] }>(
+      `/api/inventory/intelligence/replenishment${qs.toString() ? "?" + qs : ""}`);
+  },
+  policies: () => request<{ policies: ProcurementPolicy[] }>("/api/inventory/intelligence/policies"),
+  savePolicy: (body: { productId: string; warehouseId: string; safetyStock: number; minOrderQty: number; packMultiple: number; leadDaysOverride?: number | null; preferredSupplierId?: string | null }) =>
+    request<{ ok: boolean }>("/api/inventory/intelligence/policies", { method: "POST", body }),
+  drafts: (status?: string) => request<{ drafts: PurchaseDraft[]; counts: Record<string, number> }>(
+    `/api/inventory/drafts${status ? "?status=" + encodeURIComponent(status) : ""}`),
+  draft: (id: string) => request<{ draft: PurchaseDraft }>(`/api/inventory/drafts/${id}`),
+  createDraft: (body: { supplierId: string; warehouseId: string; items: Array<{ productId: string; qty: number; unitPrice?: number | null }>; note?: string; idempotencyKey?: string }) =>
+    request<{ draft: PurchaseDraft; created: boolean; duplicate: boolean }>("/api/inventory/drafts", { method: "POST", body }),
+  editDraft: (id: string, body: { supplierId?: string; warehouseId?: string; items: Array<{ productId: string; qty: number; unitPrice?: number | null }>; note?: string }) =>
+    request<{ draft: PurchaseDraft }>(`/api/inventory/drafts/${id}`, { method: "PATCH", body }),
+  requestApproval: (id: string) => request<{ draft: PurchaseDraft; approvalId: string }>(`/api/inventory/drafts/${id}/request-approval`, { method: "POST" }),
+  rejectDraft: (id: string, reason?: string) => request<{ draft: PurchaseDraft }>(`/api/inventory/drafts/${id}/reject`, { method: "POST", body: { reason } }),
+  cancelDraft: (id: string) => request<{ draft: PurchaseDraft }>(`/api/inventory/drafts/${id}/cancel`, { method: "POST" }),
+  executeDraft: (id: string, approvalId: string) => request<{ draft: PurchaseDraft; purchaseOrderId: string; duplicate: boolean }>(
+    `/api/inventory/drafts/${id}/execute`, { method: "POST", body: { approvalId } }),
+};
+
+// ================================================================ OSS 0.3.1
+// Agent LLM planning endpoint (real DeepSeek)
+// ================================================================
+
+export interface AgentLlmStatus {
+  configured: boolean;
+  provider: string;
+  model: string;
+  maxOutputTokens: number;
+  timeoutMs: number;
+  allowedTools: string[];
+  note?: string;
+}
+export interface AgentLlmToolCall {
+  tool: string; ok: boolean; approvalRequired?: boolean; denied?: string | null; failed?: string; code?: string; summary?: string;
+}
+export interface AgentLlmAnalyzeResult {
+  ok: boolean;
+  configured: boolean;
+  provider?: string;
+  model?: string | null;
+  answer?: string | null;
+  toolCalls?: AgentLlmToolCall[];
+  approvalRequired?: boolean;
+  rounds?: number;
+  roundLimitHit?: boolean;
+  contextTrimmed?: number;
+  notes?: string[];
+  error?: { code: string; message: string } | null;
+  degraded?: boolean;
+  reason?: string;
+}
+
+export const agentLlmApi = {
+  status: () => request<AgentLlmStatus>("/api/agent/llm/status"),
+  analyze: (question: string) =>
+    request<AgentLlmAnalyzeResult>("/api/agent/llm/analyze", { method: "POST", body: { question } }),
+};
+

@@ -17,6 +17,7 @@ import { log } from "../lib/log.js";
 import { appendAudit } from "../lib/audit.js";
 import { nowIso, uuid, toYuan } from "../lib/util.js";
 import { evaluatePolicy, findTool, requestToolApproval, executeTool, type ToolContext } from "./tools.js";
+import { replenishmentSuggestions } from "../inventory/service.js";
 
 export type RunStatus =
   | "draft" | "queued" | "running" | "waiting_input" | "waiting_approval"
@@ -124,6 +125,18 @@ export const SCENARIOS: Record<string, { title: string; goal: string; risk: stri
     steps: [
       { title: "确认客户与产品", tool: "customer.query_profile" },
       { title: "创建订单草稿", tool: "sales.create_order_draft", gate: "approval", args: () => ({ customerId: "", productId: "", qty: 1 }) },
+    ],
+  },
+  // --------------------------------------------- OSS 0.3.0 inventory intel --
+  "inventory-intelligence": {
+    title: "库存智能分析与采购建议",
+    goal: "读取真实库存 → 识别风险 → 计算可解释补货建议 → 生成采购草稿（需人工审批；不向供应商下单）",
+    risk: "R2",
+    steps: [
+      { title: "库存风险分析", tool: "inventory.analyze_risk" },
+      { title: "计算补货建议", tool: "inventory.compute_replenishment" },
+      { title: "生成采购草稿（需审批）", tool: "purchasing.create_purchase_draft", gate: "approval",
+        args: () => ({ supplierId: "", warehouseId: "", items: [], note: "Agent 自动生成（内部草稿，未向供应商下单）" }) },
     ],
   },
 };
@@ -275,6 +288,26 @@ function resolveStepArgs(runId: string, tenantId: string, scenarioKey: string, s
     base.customerId = cust?.id ?? "";
     base.productId = prod?.id ?? "";
     base.qty = 1;
+  }
+  if (step.tool === "purchasing.create_purchase_draft") {
+    // Build a draft from the top replenishment suggestions (real computed qty).
+    // Supplier: supplier of the item with a configured preferred supplier, else
+    // the first active supplier. Warehouse: the warehouse of the top suggestion.
+    const top = replenishmentSuggestions(tenantId).items.slice(0, 5);
+    const firstWh = top[0]?.warehouseId
+      ?? get<{ id: string }>("SELECT id FROM warehouses WHERE tenant_id = ? ORDER BY code LIMIT 1", tenantId)?.id ?? "";
+    const supplier = get<{ id: string }>(
+      "SELECT id FROM suppliers WHERE tenant_id = ? AND status='active' ORDER BY code LIMIT 1", tenantId)
+      ?? get<{ id: string }>("SELECT id FROM suppliers WHERE tenant_id = ? ORDER BY code LIMIT 1", tenantId);
+    const items = top.map((s) => ({
+      productId: s.productId,
+      qty: s.suggestedQty,
+      // No reliable quote in the model: leave null (待询价) — never fabricate.
+      unitPriceCents: null,
+    }));
+    base.supplierId = supplier?.id ?? "";
+    base.warehouseId = firstWh;
+    base.items = items;
   }
   return base;
 }

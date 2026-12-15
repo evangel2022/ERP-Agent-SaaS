@@ -35,6 +35,8 @@ export const PERMISSIONS: Record<Role, string[]> = {
     "read:all", "write:parties", "write:products", "write:orders", "write:stock",
     "write:invoices", "write:approvals", "write:users", "run:agent", "read:audit",
     "write:production", "read:hr", "write:hr", "write:automation", "write:notifications",
+    // OSS 0.3.3: system maintenance / recovery events (admin only; never granted to agents)
+    "write:audit-system",
   ],
   sales: [
     "read:all", "write:parties", "write:orders", "write:approvals", "run:agent", "read:audit",

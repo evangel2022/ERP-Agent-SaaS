@@ -95,14 +95,26 @@ export const config = {
   sessionDays: Number(process.env.SESSION_DAYS ?? 7),
   /** Optional HMAC key for audit chain anchoring. Empty = sha256 chain only. */
   auditSecret: process.env.AUDIT_SECRET ?? "",
-  /** LLM provider: "none" (default) | "deepseek" | "openai-compatible". */
-  llmProvider: (process.env.LLM_PROVIDER ?? "none").toLowerCase(),
+  /**
+   * LLM provider: "none" (default) | "deepseek" | "openai-compatible".
+   *
+   * OSS 0.3.1: the ONLY supported API key source is the `DEEPSEEK_API_KEY`
+   * environment variable (read on the server, never exposed to the browser).
+   * When `LLM_PROVIDER` is not set and `DEEPSEEK_API_KEY` is present, the provider
+   * defaults to "deepseek". `LLM_API_KEY` is NOT read (legacy alias removed).
+   */
+  llmProvider: (() => {
+    const explicit = (process.env.LLM_PROVIDER ?? "").toLowerCase();
+    if (explicit) return explicit;
+    return process.env.DEEPSEEK_API_KEY ? "deepseek" : "none";
+  })(),
   llmBaseUrl: process.env.LLM_BASE_URL ?? "https://api.deepseek.com",
-  llmApiKey: process.env.LLM_API_KEY ?? "",
+  /** Only DEEPSEEK_API_KEY is accepted as the credential source. */
+  llmApiKey: process.env.DEEPSEEK_API_KEY ?? "",
   llmModel: process.env.LLM_MODEL ?? "deepseek-chat",
   llmTimeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 20000),
   llmMaxRetries: Number(process.env.LLM_MAX_RETRIES ?? 2),
-  llmMaxOutputTokens: Number(process.env.LLM_MAX_OUTPUT_TOKENS ?? 800),
+  llmMaxOutputTokens: Number(process.env.LLM_MAX_OUTPUT_TOKENS ?? 512),
   llmMaxContextChars: Number(process.env.LLM_MAX_CONTEXT_CHARS ?? 12000),
   /** Agent runner tick in ms. */
   agentTickMs: Number(process.env.AGENT_TICK_MS ?? 400),

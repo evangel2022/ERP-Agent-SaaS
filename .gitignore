@@ -72,3 +72,23 @@ apps/erp_agent_saas/server/data/
 # --- OSS 0.2.0 generated bootstrap credentials (never commit) -----------------
 bootstrap-credentials.txt
 apps/erp_agent_saas/server/data/bootstrap-credentials.txt
+
+# --- OSS 0.3.4: local-only / predecessor (ERPNext/Frappe M0-M1) artefacts -------
+# These are NOT part of the Node-based ERP Agent SaaS release. They were produced
+# before the current architecture (Dec 13-14) and must never be committed.
+# The Frappe custom app declares a proprietary licence and the compose stack
+# carries local-only credentials, so both stay out of the public repository.
+deploy/
+docs/m0/
+docs/m1/
+docs/m1-r/
+docs/u3/
+docs/wp0/
+docs/wp1/
+docs/oss020.zip
+apps/erp_agent_saas/erp_agent_saas/
+apps/erp_agent_saas/pyproject.toml
+apps/erp_agent_saas/data/
+
+# --- OSS 0.3.4: local runtime state of scripts/start.ps1 ------------------------
+.runtime/

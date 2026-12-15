@@ -132,6 +132,22 @@ export function registerApprovalRoutes(): void {
     }
     const note = str(body, "note", { optional: true });
     decideApproval(id, t, decision, ctx.session!.email, note);
+    // OSS 0.3.0: if this approval is bound to a purchase draft (object_type =
+    // 'purchase_draft'), keep the draft status in sync so the execute route
+    // can see `approved` / `rejected`. Plain SQL to avoid a circular import.
+    try {
+      const approval = get<{ object_type: string; object_ref: string }>(
+        "SELECT object_type, object_ref FROM approvals WHERE tenant_id = ? AND id = ?", t, id);
+      if (approval?.object_type === "purchase_draft") {
+        run(
+          `UPDATE inventory_purchase_drafts
+           SET status = ?, updated_at = ?
+           WHERE tenant_id = ? AND id = ? AND approval_id = ? AND status = 'pending_approval'`,
+          decision === "approved" ? "approved" : "rejected",
+          nowIso(), t, approval.object_ref, id,
+        );
+      }
+    } catch { /* best-effort draft sync for non-draft approvals */ }
     appendAudit({
       tenantId: t, actor: ctx.session!.email, actorKind: "human",
       event: decision === "approved" ? "APPROVAL_GRANTED" : "APPROVAL_REJECTED",

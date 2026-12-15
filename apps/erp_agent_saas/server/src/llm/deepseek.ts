@@ -17,7 +17,18 @@ import {
   type LlmResponse,
   type LlmUsage,
   type LlmUsageLog,
+  type LlmToolCall,
 } from "./types.js";
+
+/** Map our message shape to the OpenAI-compatible wire format. */
+export function wireMessages(messages: LlmRequest["messages"]): Array<Record<string, unknown>> {
+  return messages.map((m) => {
+    const out: Record<string, unknown> = { role: m.role, content: m.content };
+    if (m.role === "tool" && m.toolCallId) out.tool_call_id = m.toolCallId;
+    if (m.role === "assistant" && m.toolCalls && m.toolCalls.length > 0) out.tool_calls = m.toolCalls;
+    return out;
+  });
+}
 
 export interface DeepSeekOptions {
   baseUrl: string;
@@ -189,11 +200,14 @@ function mapHttpError(status: number, bodyText: string): LlmError {
 
 interface ChatCompletionBody {
   model?: string;
-  choices?: Array<{ message?: { content?: unknown }; finish_reason?: string }>;
+  choices?: Array<{
+    message?: { content?: unknown; tool_calls?: Array<{ id?: string; type?: string; function?: { name?: string; arguments?: string } }> };
+    finish_reason?: string;
+  }>;
   usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
 }
 
-function parseCompletion(bodyText: string, fallbackModel: string): { content: string; model: string; usage: LlmUsage; finishReason?: string } {
+function parseCompletion(bodyText: string, fallbackModel: string): { content: string; model: string; usage: LlmUsage; finishReason?: string; toolCalls?: LlmToolCall[] } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(bodyText);
@@ -201,9 +215,26 @@ function parseCompletion(bodyText: string, fallbackModel: string): { content: st
     throw new LlmError("BAD_RESPONSE", "LLM 返回了无法解析的 JSON", { retryable: false });
   }
   const body = parsed as ChatCompletionBody | null;
-  const content = body?.choices?.[0]?.message?.content;
-  if (typeof content !== "string" || content.length === 0) {
-    throw new LlmError("BAD_RESPONSE", "LLM 响应缺少 choices[0].message.content", { retryable: false });
+  const message = body?.choices?.[0]?.message;
+  const rawContent = message?.content;
+  const content = typeof rawContent === "string" ? rawContent : "";
+  const rawToolCalls = message?.tool_calls;
+  const toolCalls: LlmToolCall[] | undefined = Array.isArray(rawToolCalls)
+    ? rawToolCalls
+        .filter((tc) => tc && tc.function && typeof tc.function.name === "string")
+        .map((tc, i) => ({
+          id: typeof tc.id === "string" && tc.id ? tc.id : `call_${i}`,
+          type: "function" as const,
+          function: {
+            name: String(tc.function?.name ?? ""),
+            arguments: typeof tc.function?.arguments === "string" ? tc.function.arguments : JSON.stringify(tc.function?.arguments ?? {}),
+          },
+        }))
+    : undefined;
+
+  // A response is valid when it has text content OR at least one tool call.
+  if ((typeof content !== "string" || content.length === 0) && !(toolCalls && toolCalls.length > 0)) {
+    throw new LlmError("BAD_RESPONSE", "LLM 响应缺少 choices[0].message.content 且无 tool_calls", { retryable: false });
   }
   const u = body?.usage;
   const usage: LlmUsage = {
@@ -216,6 +247,7 @@ function parseCompletion(bodyText: string, fallbackModel: string): { content: st
     model: typeof body?.model === "string" && body.model ? body.model : fallbackModel,
     usage,
     finishReason: body?.choices?.[0]?.finish_reason,
+    ...(toolCalls && toolCalls.length > 0 ? { toolCalls } : {}),
   };
 }
 
@@ -264,13 +296,16 @@ function createDeepSeekProviderImpl(overrides?: DeepSeekOverrides): InternalProv
 
     const maxTokens = Math.min(req.maxTokens ?? opts.maxOutputTokens, opts.maxOutputTokens);
     const temperature = req.temperature ?? 0.2;
-    const payload = {
-      model: opts.model || "deepseek-chat",
-      messages: req.messages,
+    const modelName = opts.model || "deepseek-chat";
+    const payload: Record<string, unknown> = {
+      model: modelName,
+      messages: wireMessages(req.messages),
       max_tokens: maxTokens,
       temperature,
       stream: false,
     };
+    if (req.tools && req.tools.length > 0) payload.tools = req.tools;
+    if (req.responseFormat === "json") payload.response_format = { type: "json_object" };
 
     try {
       const res = await fetch(endpoint, {
@@ -294,7 +329,7 @@ function createDeepSeekProviderImpl(overrides?: DeepSeekOverrides): InternalProv
 
       const text = await res.text();
       try {
-        const parsed = parseCompletion(text, payload.model);
+        const parsed = parseCompletion(text, modelName);
         const response: LlmResponse = { ...parsed, elapsedMs: 0 };
         return { response };
       } catch (e) {
@@ -436,3 +471,5 @@ export function getLlmProvider(): LlmProvider {
   };
   return cached;
 }
+
+

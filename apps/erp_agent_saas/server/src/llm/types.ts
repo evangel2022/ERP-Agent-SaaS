@@ -41,8 +41,28 @@ export class LlmError extends Error {
 }
 
 export interface LlmMessage {
-  role: "system" | "user" | "assistant";
+  role: "system" | "user" | "assistant" | "tool";
   content: string;
+  /** For role="tool": the id of the tool_call this message answers. */
+  toolCallId?: string;
+  /** For role="assistant": tool calls the model requested (OpenAI-compatible). */
+  toolCalls?: LlmToolCall[];
+}
+
+/** OpenAI-compatible tool definition (function calling). */
+export interface LlmToolDef {
+  type: "function";
+  function: {
+    name: string;
+    description?: string;
+    parameters?: Record<string, unknown>;
+  };
+}
+
+export interface LlmToolCall {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
 }
 
 export interface LlmRequest {
@@ -50,6 +70,10 @@ export interface LlmRequest {
   maxTokens?: number;
   temperature?: number;
   signal?: AbortSignal;
+  /** When provided, the model may call these tools (function calling). */
+  tools?: LlmToolDef[];
+  /** "json" requests an object-mode response when the provider supports it. */
+  responseFormat?: "text" | "json";
 }
 
 export interface LlmUsage {
@@ -65,6 +89,8 @@ export interface LlmResponse {
   usage: LlmUsage;
   finishReason?: string;
   elapsedMs: number;
+  /** Tool calls requested by the model (empty/absent when none). */
+  toolCalls?: LlmToolCall[];
 }
 
 export interface LlmProvider {

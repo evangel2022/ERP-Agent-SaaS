@@ -1,0 +1,96 @@
+{
+  "startedAt": "2026-12-14T15:14:10.525Z",
+  "callCount": 6,
+  "calls": [
+    {
+      "label": "A.minimal_text",
+      "ok": true,
+      "elapsedMs": 518,
+      "model": "deepseek-flash",
+      "finishReason": "stop",
+      "usage": {
+        "promptTokens": 23,
+        "completionTokens": 22,
+        "totalTokens": 45
+      },
+      "contentChars": 41,
+      "toolCalls": []
+    },
+    {
+      "label": "B.json_output",
+      "ok": true,
+      "elapsedMs": 371,
+      "model": "deepseek-flash",
+      "finishReason": "stop",
+      "usage": {
+        "promptTokens": 66,
+        "completionTokens": 21,
+        "totalTokens": 87
+      },
+      "contentChars": 48,
+      "toolCalls": [],
+      "parsedJson": {
+        "risk": "high",
+        "reason": "现有库存5低于安全库存10，存在缺货风险。"
+      }
+    },
+    {
+      "label": "C.tool_call_request",
+      "ok": true,
+      "elapsedMs": 459,
+      "model": "deepseek-flash",
+      "finishReason": "tool_calls",
+      "usage": {
+        "promptTokens": 422,
+        "completionTokens": 51,
+        "totalTokens": 473
+      },
+      "contentChars": 44,
+      "toolCalls": [
+        {
+          "id": "call_00_WMlH4qHEYl0fzHyiSGbW4431",
+          "name": "inventory_analyze_risk",
+          "args": "{\"risk\": \"low\"}"
+        }
+      ]
+    },
+    {
+      "label": "D.tool_result_followup",
+      "ok": true,
+      "elapsedMs": 891,
+      "model": "deepseek-flash",
+      "finishReason": "stop",
+      "usage": {
+        "promptTokens": 519,
+        "completionTokens": 189,
+        "totalTokens": 708
+      },
+      "contentChars": 330,
+      "toolCalls": []
+    },
+    {
+      "label": "D2.conversation_context",
+      "ok": true,
+      "elapsedMs": 574,
+      "model": "deepseek-flash",
+      "finishReason": "stop",
+      "usage": {
+        "promptTokens": 43,
+        "completionTokens": 1,
+        "totalTokens": 44
+      },
+      "contentChars": 2,
+      "toolCalls": [],
+      "content": "10"
+    },
+    {
+      "label": "E.error_path",
+      "ok": false,
+      "code": "BAD_REQUEST",
+      "message": "LLM 请求无效（HTTP 400）: {\"error\":{\"message\":\"The supported API model names are deepseek-flash, deepseek-v4-pro, but you passed nonexistent-model-xyz. (request_id: dc350682-d955-44f7-a37c-f6577592777f)\",\"t",
+      "keyLeaked": false
+    }
+  ],
+  "keyLeakedInResults": false,
+  "finishedAt": "2026-12-14T15:14:13.418Z"
+}

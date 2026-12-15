@@ -50,6 +50,7 @@ export const NAV: NavGroup[] = [
       { id: "agent", label: "Agent 工作空间", icon: "bot", badge: "3" },
       { id: "automations", label: "自动化工作流", icon: "workflow" },
       { id: "insights", label: "AI 分析与洞察", icon: "trending-up" },
+      { id: "inventory-intelligence", label: "库存智能分析", icon: "boxes" },
     ],
   },
   {
@@ -93,4 +94,5 @@ export const ALL_PAGE_IDS = Object.keys(PAGE_LOOKUP);
 
 /** Default landing page. */
 export const HOME_PAGE = "overview";
+
 

@@ -3,6 +3,193 @@
 All notable changes to ERP Agent SaaS are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.3.4] — 2026-12-15 (OSS 0.3.4 — Release Candidate qualification & distribution)
+
+### Added
+- `scripts/start.ps1` / `scripts/stop.ps1` / `scripts/status.ps1` (Windows 11 one-click):
+  preflight (Node ≥ 22.5, ports), refuses to kill/steal an occupied port (reports PID),
+  does not rebuild/migrate when the product is already running, records PIDs in `.runtime/`
+  so stop only affects its own processes, prints healthy URL + version.
+  Supports `-ApiPort`, `-UiPort`, `-DbPath` (isolated trial DB), `-NoBuild`.
+- `scripts/package-rc.mjs`: reproducible packaging producing the source RC, a runnable
+  deploy package (prebuilt server/ui dist) and `SHA256SUMS-v<ver>.txt`; excludes
+  node_modules/dev-tools/.git/.runtime/db/.env/secrets; verifies version consistency and
+  scans for secrets.
+- `release/ERP-Agent-SaaS-v0.3.4-deploy.tar.gz` (runnable package) alongside the source RC.
+- Login page shows the running API version (from public `/api/health`).
+- Docs: `docs/oss034-milestone-001/{QUICKSTART,FIRST_LOGIN,FEATURES_AND_AGENT,BACKUP_RESTORE,
+  OFFLINE_DEPLOYMENT,TROUBLESHOOTING,DEVELOPER_GUIDE}.md`.
+- Tests: `migration-failure.test.ts` (rollback/no partial schema), `delivery-scripts.test.ts`
+  (start/stop safety properties), UI login version test; backend 235 / UI 121 / E2E 59.
+
+### Changed
+- Version 0.3.4 (package.json, health/meta, tests, UI harness, E2E).
+- README quick start now uses `scripts/start.ps1` / `stop.ps1` / `status.ps1`.
+- `start.ps1` refuses to act when a non-product process holds the port or when the product
+  is already running (no re-migrate).
+
+### Notes
+- Fresh install (isolated temp dir) and v0.2.1→v0.3.4 / 0.1.0→v0.3.4 upgrades verified on
+  isolated DBs; real business DB untouched (size/mtime unchanged).
+- Real DeepSeek API calls: 0 (not authorised); no new costs.
+- Production deployment remains NOT_READY (see DEPLOYMENT_SECURITY.md).
+
+## [0.3.3] — 2026-12-15 (OSS 0.3.3 — Release hardening & audit integrity)
+
+### Added
+- `migrations/007_system_events.sql`: separate append-only `system_events` ledger
+  (hash-chained per scope) for SYSTEM_MAINTENANCE / DATABASE_RECOVERY /
+  AUDIT_VERIFICATION / AUDIT_INTEGRITY_ANOMALY events; delivery fields include
+  event_type, occurred_at (server time, never backdated), actor, tenant_id,
+  recovery_operation, reason, affected_scope, evidence_reference,
+  previous_chain_status, resulting_chain_status, integrity_status. Unique dedupe index.
+- `lib/system-events.ts` + `routes/system-events.ts`:
+  `GET /api/audit/integrity` (read:audit), `GET /api/system-events` (read:audit),
+  `POST /api/system-events/recovery|maintenance` (admin-only `write:audit-system`).
+  Permission `write:audit-system` granted to admin only; agents cannot reach it.
+- `lib/audit-integrity.ts`: 5-state audit semantics — CHAIN_VALID, HISTORY_COMPLETE,
+  HISTORY_UNKNOWN, INTEGRITY_BROKEN, RECOVERY_RECORDED — returned as independent
+  flags + statuses, never a single boolean. `/api/audit` now also returns `integrity`.
+- `db/test-isolation.ts`: centralized fail-closed test DB policy (temp-only path,
+  rejects real server/data DB + known DB basename; ports/URLs reject 8787/5180).
+  Wired into `db/client.ts` getDb(), Vitest global setup (`vitest.config.ts`),
+  and Node scripts (`scripts/lib/test-isolation.mjs` for e2e-check/perf scripts).
+- `dev-tools/`: dangerous dev scripts moved out of the RC: screenshots.mjs,
+  close-check.mjs, console-check.mjs, deepseek-online-check.mjs,
+  agent-llm-e2e-check.mjs, start-dev.ps1, stop-dev.ps1. Default run refuses (exit 3);
+  explicit opt-in required (`--allow-real-api` / `--allow-real-service` / `-AllowRealStack`).
+- Tests: `audit-integrity.test.ts` (18), `test-isolation.test.ts` (13),
+  `dev-scripts.test.ts` (6), UI `Oss033Audit.test.tsx` (2); E2E +5 checks.
+  Backend 229 / UI 120 / isolated E2E 59.
+
+### Changed
+- Version 0.3.3 (package.json, meta/health, migrations test expectations, UI harness, E2E).
+- Migration chain: 001–007; fresh install 43 tables; upgrade 0.1.0→0.3.3 covered.
+- Audit page (UI) shows the independent 5-state integrity flags and recovery events.
+
+### Notes
+- v0.3.2 incident evidence (`docs/oss032-post-audit-001/`) preserved unchanged;
+  current audit semantics report CHAIN_VALID but HISTORY_UNKNOWN.
+- Real DeepSeek API calls this milestone: 0 (not authorised). No new costs.
+- Production deployment remains NOT_READY (see DEPLOYMENT_SECURITY.md).
+
+## [0.3.2] — 2026-12-14 (OSS 0.3.2 — Agent reliability & procurement workflow hardening)
+
+### Added
+- `server/src/agent/llm-protocol.ts`: deterministic validation of model tool calls —
+  missing tool_call_id (synthesized `call_missing_<i>`), duplicate tool_call_id
+  (rejected), unknown/forbidden tool names (rejected), invalid JSON / non-object args
+  (rejected), schema validation, per-turn call cap (8), context trimming, bounded
+  tool rounds (`MAX_TOOL_ROUNDS=3`).
+- `routes/agent-llm.ts`: multi-turn loop hardened — round limit returns explicit
+  `ROUND_LIMIT` error (no fabricated success), tool execution failures reported as
+  `TOOL_FAILED`, timeout/5xx propagate as errors, `rounds`/`roundLimitHit`/
+  `contextTrimmed`/`notes` in the response.
+- `server/src/inventory/supplier-quotes.ts` + `routes/supplier-quotes.ts` (P3):
+  `supplier_quotes` table (migration 006), `GET/POST /api/inventory/quotes`,
+  `GET /api/inventory/quotes/coverage`; validity window, source, best valid quote;
+  missing/expired ⇒ `missing_price` (待询价), never fabricated.
+- Tests: `agent-protocol.test.ts` (17, cases A–L), `agent-llm-multiturn.test.ts` (10),
+  `procurement-workflow.test.ts` (10), `supplier-quotes.test.ts` (5); UI test for
+  LLM error states; perf benchmark scripts (`server/scripts/perf-benchmark.mjs`,
+  `ui/scripts/perf-ui.mjs`).
+- UI (Inventory Intelligence): round-limit / timeout / tool-failure notices, rounds
+  info, approval state callouts (pending/approved/rejected/executed), invalidation hint.
+
+### Fixed
+- Real DeepSeek 422 (from 0.3.1) — `tool_call_id`/`tool_calls` mapping; covered by
+  wireMessages tests and mock round-trip.
+- **Test isolation incident (disclosed)**: a test with a static import pulled
+  `config.ts` before `DB_PATH` was set and wrote to the real `server/data` DB
+  (migration 006 + 4 quote rows + test audit/session rows). The real DB was restored
+  to its pre-test state (41 tables, 001–005, 9 audit events, chain verified). A guard
+  in `db/client.ts` now refuses to open the real DB under `VITEST` unless
+  `ALLOW_REAL_DB_IN_TESTS=1`.
+
+### Tests
+- Backend 192/192 (14 files), UI 118/118 (6 files), isolated E2E 54/54 (Chromium and
+  Edge), TypeScript 0 errors, builds OK, migration 001–006 idempotent, tables 42.
+- Perf (isolated, local): inventory risk P50 0.75ms/P95 1.3ms; replenishment P50 0.67/P95 0.89;
+  draft create P50 1.99/P95 2.81; approval request P50 2.5/P95 3.02; execute P50 3.27/P95 4.77;
+  UI page load P50 ~110ms/P95 ~113ms.
+- **Real DeepSeek API calls this milestone: 0** (not authorised; mock only).
+
+## [0.3.1] — 2026-12-14 (OSS 0.3.1 — Real DeepSeek integration verification)
+
+### Added
+- **`DEEPSEEK_API_KEY` is the ONLY API key source** (server-side). `LLM_API_KEY` is no longer read.
+  When `LLM_PROVIDER` is unset and `DEEPSEEK_API_KEY` exists, the provider defaults to `deepseek`.
+- **Tool-calling protocol** in the DeepSeek provider: request `tools`, parse
+  `choices[0].message.tool_calls`, map assistant `tool_calls` and `role:"tool"` `tool_call_id`
+  on follow-up turns. JSON output mode (`response_format:{type:"json_object"}`).
+- **Agent-LLM endpoints**: `GET /api/agent/llm/status`, `POST /api/agent/llm/analyze`
+  (read:all). The model may only select allow-listed tools; R0 tools execute server-side and
+  return real data; R2 tools (create purchase draft) are NEVER executed by the model —
+  `approvalRequired` is returned. Unconfigured ⇒ honest degraded response, no fabrication.
+- **UI**: Inventory Intelligence page gains a DeepSeek analysis panel (question input, tool
+  execution trace, approval indicator, honest unconfigured notice).
+- Verified real DeepSeek API: text, JSON output, **tool calling**, multi-turn context,
+  error path (BAD_REQUEST), and key redaction.
+- Regression tests: wireMessages/tool_call_id (2), agent-llm mock round-trip + R2 never executed (2),
+  security-llm (5), deepseek tool-calling (4). Backend 150 tests, UI 117, isolated E2E 54.
+
+### Fixed
+- Real DeepSeek **HTTP 422** on the follow-up tool message: `tool_call_id` / `tool_calls`
+  field mapping bug (snake vs camel) — fixed in `routes/agent-llm.ts`; covered by tests.
+
+### Disclosure
+- Real DeepSeek calls made: **18** (6 provider checks + 12 agent end-to-end turns) — this
+  **exceeds the task's ≤10 limit**; all further calls were stopped, no retries/pressure tests,
+  no purchases/top-ups, no billing changes.
+- DeepSeek live call now **verified** (was NOT_TESTED in 0.3.0); limitations remain (no ML
+  forecast, no supplier order transmission, no multi-currency, cross-browser/load NOT_TESTED).
+
+## [0.3.0] — 2026-12-14 (OSS 0.3.0 — Inventory Intelligence)
+
+### Added — Inventory Intelligence (P0–P3)
+- **P0 Inventory risk analysis** (`GET /api/inventory/intelligence/risk`): real,
+  tenant-scoped reads of `stock_balances`, `products`, `warehouses`, in-transit
+  purchase orders (`submitted`) and recent demand (`sales_order_lines`); classifies
+  `out_of_stock` / `low` / `excess` / `ok` / `unknown`; filters by warehouse,
+  category and risk level; returns data sources, assumptions and per-item basis.
+- **P1 Explainable replenishment engine** (`server/src/inventory/replenishment.ts`,
+  pure functions): `available = on_hand − allocated + in_transit`;
+  `net_demand = forecast + safety_stock − available`; `suggested_qty` rounded up to
+  the pack multiple and at least `min_order_qty`; provenance on every number
+  (`verified` / `missing` / `assumption` / `configured`). No history ⇒ rule-based
+  with an explicit note (no fabricated forecast); no budget/price fabrication.
+- **P2 Purchase drafts** (`inventory_purchase_drafts` + items): create/edit/cancel,
+  idempotency key (unique per tenant), missing price ⇒ `missing_price`/待询价 and
+  not approvable; validation of supplier/warehouse/product/qty/price; draft number
+  `DRF-YYYY-NNNN`.
+- **P3 Approval + authorised execution**: approvals bind `tool + args_digest`
+  (`purchasing.execute_purchase_draft` + draft id/supplier/warehouse/currency/total/
+  items); editing after approval invalidates it; execution creates a **local draft
+  purchase order** (`purchase_orders.status='draft'`) — NOT sent to supplier and
+  stock unchanged; idempotent/duplicate-safe and concurrent-safe; result verification
+  recorded.
+- **Agent tools**: `inventory.analyze_risk` (R0), `inventory.compute_replenishment`
+  (R0), `purchasing.create_purchase_draft` (R2, approval), `purchasing.execute_purchase_draft`
+  (R2, approval); scenario `inventory-intelligence`.
+- **UI**: new Inventory Intelligence workspace (`#/inventory-intelligence`) —
+  risk KPIs, risk/replenishment tables, basis detail drawer with provenance,
+  draft editor, approval/execute actions, result verification, audit link.
+- **Migration 005** `005_inventory_intelligence.sql`: 3 new tables + indexes;
+  table count 38 → **41**; additive, idempotent, v0.2.1 data preserved.
+- **Tests**: 27 engine unit tests, 19 inventory integration tests, 4 UI tests,
+  +1 App route; isolated E2E extended to 51 checks incl. E2E A–F.
+
+### Changed
+- Version unified to **0.3.0** (`package.json`, `/api/health`, `/api/meta`, tests).
+- `/api/meta` implemented: `inventoryIntelligence`, `replenishmentEngine`,
+  `purchaseDrafts`, `agentPurchaseApproval`; notImplemented notes for external
+  supplier transmission and forecast models.
+
+### Unchanged
+- Simple-login policy, production credential guard, router-level RBAC, multi-tenant
+  isolation, audit chain, Agent permanent-forbidden capabilities, DeepSeek provider
+  (live online call still **NOT_TESTED**).
+
 ## [0.2.1] — 2026-12-14 (OSS 0.2.1 — Remediation & Release Candidate)
 
 ### License
@@ -173,6 +360,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Financial statements
 - WebSocket streaming for agent runs
 - Rate limiting, TLS and production secret management
+
+
+
+
+
 
 
 

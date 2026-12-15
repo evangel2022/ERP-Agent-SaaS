@@ -24,7 +24,7 @@ function run(env: Record<string, string>, args: string[]): string {
 }
 
 describe("fresh install & migrations", () => {
-  it("migrate on a brand-new DB applies 001, 002, 003, 004 then is idempotent", () => {
+  it("migrate on a brand-new DB applies 001..007 then is idempotent", () => {
     const dir = mkdtempSync(join(tmpdir(), "erp-fresh-"));
     const env = {
       DB_PATH: join(dir, "fresh.db"),
@@ -38,6 +38,9 @@ describe("fresh install & migrations", () => {
     expect(out1).toContain("002_security");
     expect(out1).toContain("003_modules");
     expect(out1).toContain("004_tenant_indexes");
+    expect(out1).toContain("005_inventory_intelligence");
+    expect(out1).toContain("006_supplier_quotes");
+    expect(out1).toContain("007_system_events");
     expect(existsSync(join(dir, "fresh.db"))).toBe(true);
 
     // second run: no new migrations
@@ -82,7 +85,7 @@ describe("fresh install & migrations", () => {
     expect(info.plain).toBe(0); // scrypt hashes only
   });
 
-  it("upgrade path 0.1.0 -> 0.2.1: pre-existing user keeps account, id, hash and role", () => {
+  it("upgrade path 0.1.0 -> 0.3.4: pre-existing user keeps account, id, hash and role", () => {
     const dir = mkdtempSync(join(tmpdir(), "erp-upgrade-"));
     const dbPath = join(dir, "upgrade.db");
     const migrationsDir = join(SERVER_DIR, "migrations");
@@ -127,8 +130,9 @@ describe("fresh install & migrations", () => {
     expect(info.role).toBe("sales");         // role preserved
     expect(info.hashStartsWith).toBe("scrypt$"); // password hash preserved (not reset)
     expect(info.must).toBe(0);               // upgrade does NOT force a password change
-    expect(info.migrations).toEqual(["001_init", "002_security", "003_modules", "004_tenant_indexes"]);
-    expect(info.tables).toBe(38);
+    expect(info.migrations).toEqual(["001_init", "002_security", "003_modules", "004_tenant_indexes", "005_inventory_intelligence", "006_supplier_quotes", "007_system_events"]);
+    // 38 (v0.2.1) + 3 inventory intelligence + 1 supplier quote + 1 system events = 43
+    expect(info.tables).toBe(43);
   });
 
   it("seed is idempotent (second run adds nothing)", () => {
@@ -173,7 +177,7 @@ describe("fresh install & migrations", () => {
           const res = await fetch(`http://127.0.0.1:${port}/api/health`);
           if (res.ok) {
             const data = await res.json();
-            ok = data.ok === true && data.version === "0.2.1";
+            ok = data.ok === true && data.version === "0.3.4";
             break;
           }
         } catch { /* retry */ }
@@ -184,5 +188,12 @@ describe("fresh install & migrations", () => {
     }
   }, 30000);
 });
+
+
+
+
+
+
+
 
 

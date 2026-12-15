@@ -26,6 +26,7 @@ const fs = require("node:fs");
 import { join, dirname, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { guardScriptDatabase, guardScriptPort } from "../../server/scripts/lib/test-isolation.mjs";
 
 const CHROME = process.env.E2E_CHROME || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const SERVER_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "server");
@@ -39,6 +40,10 @@ const DATA_DIR = join(TEST_ROOT, "data");
 const DB_PATH = join(DATA_DIR, "e2e.db");
 const BOOTSTRAP_FILE = join(DATA_DIR, "bootstrap-credentials.txt");
 const LOG_DIR = join(TEST_ROOT, "logs");
+
+// OSS 0.3.3 (P1): centralized fail-closed isolation guard (same policy as Vitest)
+process.env.ERP_TEST_MODE = "1";
+guardScriptDatabase(DB_PATH);
 
 /** Free TCP port on 127.0.0.1. */
 function freePort() {
@@ -59,6 +64,7 @@ const UI_PORT = await freePort();
 const CDP_PORT = await freePort();
 const API = `http://127.0.0.1:${API_PORT}`;
 const BASE = `http://127.0.0.1:${UI_PORT}`;
+guardScriptPort(API_PORT); guardScriptPort(UI_PORT); guardScriptPort(CDP_PORT);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -98,6 +104,7 @@ const serverEnv = {
   LOG_LEVEL: "error",
   DEPLOYMENT_MODE: "development",
   FORCE_PASSWORD_CHANGE: "0",
+  ERP_TEST_MODE: "1",
 };
 // demo credentials (default unless overridden via E2E_*)
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || "admin12345";
@@ -221,7 +228,7 @@ async function main() {
     if (!uiOk) throw new Error("isolated UI preview did not start");
 
     const health = await (await fetch(`${API}/api/health`)).json();
-    check("health reports the expected version", health.version === "0.2.1", `version=${health.version}`);
+    check("health reports the expected version", health.version === "0.3.4", `version=${health.version}`);
 
     chrome = launchChrome();
     const v = await devtools();
@@ -287,7 +294,7 @@ async function main() {
     // ---- 4. routes render
     const routes = [
       "overview", "my-work", "tasks", "ai-center", "copilot", "agent", "automations",
-      "insights", "finance", "sales", "purchasing", "inventory", "parties", "products",
+      "insights", "inventory-intelligence", "finance", "sales", "purchasing", "inventory", "parties", "products",
       "hr", "production", "approvals", "reports", "audit", "users", "notifications", "settings",
     ];
     for (const r of routes) {
@@ -347,6 +354,7 @@ async function main() {
       ["reports", /利润表|财务汇总/],
       ["automations", /自动化|规则/],
       ["notifications", /通知/],
+      ["inventory-intelligence", /库存智能分析|风险|补货/],
     ];
     for (const [route, re] of moduleChecks) {
       await evaluate(ws, sid, `window.location.hash = '#/${route}'`);
@@ -359,6 +367,114 @@ async function main() {
     const repTxt = await evaluate(ws, sid, `document.body.textContent || ''`);
     check("reports distinguishes revenue / order amount / receivable / cash", /订单金额/.test(repTxt) && /应收/.test(repTxt));
 
+    // ---- 6b-2. OSS 0.3.1 DeepSeek analysis section (honest degrade without key in isolated env)
+    {
+      await evaluate(ws, sid, `window.location.hash = '#/inventory-intelligence'`);
+      await sleep(1500);
+      const intel = await evaluate(ws, sid, `document.body.textContent || ''`);
+      check("inventory intelligence shows DeepSeek analysis control", /DeepSeek 库存智能分析/.test(intel));
+      // isolated server has no DEEPSEEK_API_KEY -> status must be unconfigured (honest)
+      const llmStatus = await (await fetch(`${API}/api/agent/llm/status`, { headers: { Authorization: `Bearer ${token}` } })).json();
+      check("agent-llm status reports configured=false without a key (honest)", llmStatus.configured === false);
+      // ask via the endpoint -> must degrade honestly, not fabricate
+      const llmAsk = await (await fetch(`${API}/api/agent/llm/analyze`, {
+        method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ question: "分析当前库存风险" }),
+      })).json();
+      check("agent-llm analyze without key degrades honestly (no fabricated answer)", llmAsk.ok === false && llmAsk.configured === false && !llmAsk.answer);
+    }
+    // ---- 6b-3. OSS 0.3.3: audit integrity 5-state semantics + recovery events + isolation negative check
+    {
+      const ah = { Authorization: `Bearer ${token}` };
+      const integ = await (await fetch(`${API}/api/audit/integrity`, { headers: ah })).json();
+      check("audit integrity exposes 5 independent flags (not one boolean)",
+        integ.flags && typeof integ.flags.CHAIN_VALID === "boolean" && typeof integ.flags.HISTORY_COMPLETE === "boolean" &&
+        typeof integ.flags.HISTORY_UNKNOWN === "boolean" && typeof integ.flags.INTEGRITY_BROKEN === "boolean" &&
+        typeof integ.flags.RECOVERY_RECORDED === "boolean");
+      check("audit integrity: chain valid, history completeness NOT claimed without baseline (HISTORY_UNKNOWN)",
+        integ.flags?.CHAIN_VALID === true && integ.flags?.HISTORY_COMPLETE === false && integ.flags?.HISTORY_UNKNOWN === true);
+      const sys = await (await fetch(`${API}/api/system-events`, { headers: ah })).json();
+      check("system-events ledger endpoint responds with a hash chain", sys && sys.globalChain && typeof sys.globalChain.ok === "boolean");
+      // recovery event write requires admin-only permission (a tester cannot be created here; verify route exists & rejects unauth)
+      const unauth = await fetch(`${API}/api/system-events/recovery`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      check("system-events recovery write rejects unauthenticated (401)", unauth.status === 401);
+      // DB isolation negative: the isolated server must be on a temp DB, not the real path
+      check("isolated E2E server DB is in a temp directory (not server/data)", String(DB_PATH).toLowerCase().includes("erp-agent-saas-e2e"));
+    }
+    // ---- 6c. OSS 0.3.0 Inventory Intelligence: E2E A–F via the isolated API
+    await evaluate(ws, sid, `window.location.hash = '#/inventory-intelligence'`);
+    await sleep(1600);
+    const intelTxt = await evaluate(ws, sid, `document.body.textContent || ''`);
+    check("inventory intelligence workspace renders real content", /库存智能分析/.test(intelTxt) && /数据来源与口径/.test(intelTxt));
+
+    // E2E A: real loop through the API: draft -> approval -> execute -> local PO (draft, not sent)
+    {
+      const ah = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+      const suppliers = (await (await fetch(`${API}/api/suppliers`, { headers: ah })).json()).suppliers;
+      const sup = suppliers.find((s) => s.status === "active") ?? suppliers[0];
+      const whs = (await (await fetch(`${API}/api/warehouses`, { headers: ah })).json()).warehouses;
+      const products = (await (await fetch(`${API}/api/products`, { headers: ah })).json()).products;
+      const p = products.find((x) => x.sku === "MAT-0001") ?? products[0];
+      const mk = async (qty, price) => (await (await fetch(`${API}/api/inventory/drafts`, {
+        method: "POST", headers: ah,
+        body: JSON.stringify({ supplierId: sup.id, warehouseId: whs[0].id, items: [{ productId: p.id, qty, unitPrice: price }] }),
+      })).json()).draft;
+      const approve = async (draftId) => {
+        const a = await (await fetch(`${API}/api/inventory/drafts/${draftId}/request-approval`, { method: "POST", headers: ah })).json();
+        await fetch(`${API}/api/approvals/${a.approvalId}/decide`, { method: "POST", headers: ah, body: JSON.stringify({ decision: "approved" }) });
+        return a.approvalId;
+      };
+
+      // A
+      const dA = await mk(3, 10);
+      const aA = await approve(dA.id);
+      const exA = await fetch(`${API}/api/inventory/drafts/${dA.id}/execute`, { method: "POST", headers: ah, body: JSON.stringify({ approvalId: aA }) });
+      const exAj = await exA.json();
+      check("E2E A: draft → approval → execute creates a local purchase order draft", exA.status === 200 && exAj.draft.status === "executed" && !!exAj.purchaseOrderId);
+      const po = await (await fetch(`${API}/api/purchasing/orders/${exAj.purchaseOrderId}`, { headers: ah })).json();
+      check("E2E A: resulting purchase order is a local draft (not sent, stock unchanged)", po.order?.status === "draft");
+
+      // B: rejection
+      const dB = await mk(2, 8);
+      const aBApproval = await (await fetch(`${API}/api/inventory/drafts/${dB.id}/request-approval`, { method: "POST", headers: ah })).json();
+      await fetch(`${API}/api/approvals/${aBApproval.approvalId}/decide`, { method: "POST", headers: ah, body: JSON.stringify({ decision: "rejected" }) });
+      const exB = await fetch(`${API}/api/inventory/drafts/${dB.id}/execute`, { method: "POST", headers: ah, body: JSON.stringify({ approvalId: aBApproval.approvalId }) });
+      check("E2E B: rejected approval yields no execution / no PO", exB.status !== 200);
+
+      // C: tamper (edit after approval request) invalidates approval
+      const dC = await mk(2, 10);
+      const aC = await (await fetch(`${API}/api/inventory/drafts/${dC.id}/request-approval`, { method: "POST", headers: ah })).json();
+      const editC = await fetch(`${API}/api/inventory/drafts/${dC.id}`, { method: "PATCH", headers: ah, body: JSON.stringify({ items: [{ productId: p.id, qty: 9, unitPrice: 10 }] }) });
+      const editCj = await editC.json();
+      let cInvalid = editC.status !== 200;
+      if (editC.status === 200) {
+        const exC = await fetch(`${API}/api/inventory/drafts/${dC.id}/execute`, { method: "POST", headers: ah, body: JSON.stringify({ approvalId: aC.approvalId }) });
+        cInvalid = exC.status !== 200;
+      }
+      check("E2E C: editing after approval invalidates the approval", cInvalid);
+
+      // D: duplicate execution -> no duplicate PO
+      const dD = await mk(3, 10);
+      const aD = await approve(dD.id);
+      const [r1, r2] = await Promise.all([
+        fetch(`${API}/api/inventory/drafts/${dD.id}/execute`, { method: "POST", headers: ah, body: JSON.stringify({ approvalId: aD }) }),
+        fetch(`${API}/api/inventory/drafts/${dD.id}/execute`, { method: "POST", headers: ah, body: JSON.stringify({ approvalId: aD }) }),
+      ]);
+      const poIds = new Set();
+      for (const r of [r1, r2]) { if (r.status === 200) { poIds.add((await r.json()).purchaseOrderId); } }
+      check("E2E D: duplicate execute yields one purchase order", poIds.size === 1);
+
+      // E: multi-tenant isolation (contoso cannot see/act on northwind drafts)
+      const login2 = await (await fetch(`${API}/api/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "admin@contoso.local", password: ADMIN_PASSWORD }) })).json();
+      const ch = { Authorization: `Bearer ${login2.token}`, "Content-Type": "application/json" };
+      const crossRead = await fetch(`${API}/api/inventory/drafts/${dA.id}`, { headers: ch });
+      const crossExec = await fetch(`${API}/api/inventory/drafts/${dA.id}/execute`, { method: "POST", headers: ch, body: JSON.stringify({ approvalId: aA }) });
+      check("E2E E: cross-tenant draft read/execute is denied (404)", crossRead.status === 404 && crossExec.status === 404);
+
+      // F: AI/LLM failure does not fabricate success (AI provider not configured -> honest rule/degraded)
+      const ai = await (await fetch(`${API}/api/ai/analyze`, { method: "POST", headers: ah, body: JSON.stringify({ question: "分析库存风险", mode: "llm" }) })).json();
+      check("E2E F: AI without configured model degrades honestly (no fabricated LLM success)", ai.mode === "rule" || (ai.degraded === true));
+    }
     // ---- 7. copilot hits the real endpoint
     await evaluate(ws, sid, `window.location.hash = '#/overview'`);
     await sleep(700);
@@ -400,3 +516,12 @@ async function main() {
 
 main().catch((e) => { console.error("check failed:", e.message); safeCleanup(TEST_ROOT); process.exitCode = 2; })
   .finally(() => setTimeout(() => process.exit(process.exitCode ?? 0), 300));
+
+
+
+
+
+
+
+
+

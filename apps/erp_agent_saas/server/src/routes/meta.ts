@@ -15,13 +15,13 @@ export function registerMetaRoutes(): void {
   getRoute("/api/health", () => ({
     ok: true,
     service: "erp-agent-saas-api",
-    version: "0.2.1",
+    version: "0.3.4",
     time: new Date().toISOString(),
   }), { public: true });
 
   getRoute("/api/meta", () => ({
     name: "ERP Agent SaaS",
-    version: "0.2.1",
+    version: "0.3.4",
     authRequired: config.authRequired,
     llmProvider: config.llmProvider,
     llmConfigured: config.llmProvider !== "none",
@@ -44,12 +44,18 @@ export function registerMetaRoutes(): void {
       automationRules: true,
       notifications: true,
       search: true,
+      inventoryIntelligence: true,
+      replenishmentEngine: true,
+      purchaseDrafts: true,
+      agentPurchaseApproval: true,
     },
     notImplemented: {
       payments: "付款/转账/银行账户操作永久禁止 Agent 自主执行",
       payroll: "工资/社保/银行账户等敏感人事信息不在首版默认范围内",
       productionScheduling: "高级排产优化未实现（基础工单/工序/BOM 已实现）",
       tlsMfa: "生产级 TLS、MFA、SSO 尚未实现",
+      supplierTransmission: "采购草稿执行仅创建本地采购单草稿，不向供应商发送外部订单",
+      demandForecast: "历史需求不足时降级为规则型补货建议；无统计/ML 预测模型",
     },
   }), { public: true });
 
@@ -182,4 +188,9 @@ function requireAuthModule() {
 }
 
 import { issueToken } from "../lib/auth.js";
+
+
+
+
+
 

@@ -9,12 +9,20 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { config } from "../config.js";
+import { assertTestDatabaseIsolation } from "./test-isolation.js";
 
 let dbInstance: DatabaseSync | null = null;
 
 export function getDb(): DatabaseSync {
   if (dbInstance) return dbInstance;
   const file = config.dbPath;
+  // OSS 0.3.3 (P1): centralized fail-closed test isolation guard.
+  // In a test environment (VITEST / ERP_TEST_MODE), getDb() REFUSES to open any
+  // database that is not a temp-isolated file (or :memory:). This protects
+  // against the v0.3.2 incident (config imported before DB_PATH was set).
+  if (file !== ":memory:") {
+    assertTestDatabaseIsolation({ dbPath: file, serverRoot: config.root });
+  }
   if (file !== ":memory:") {
     mkdirSync(dirname(file), { recursive: true });
   }

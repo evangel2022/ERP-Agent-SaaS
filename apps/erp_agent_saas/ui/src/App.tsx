@@ -19,6 +19,7 @@ import {
   PurchasingPage, SalesPage,
 } from "./pages/erp/ERPPages";
 import { ProductionPage } from "./pages/erp/ProductionPage";
+import { InventoryIntelligencePage } from "./pages/erp/InventoryIntelligencePage";
 import { HrPage } from "./pages/erp/HrPage";
 import {
   ApprovalsPage, AuditPage, SettingsPage, UsersPage,
@@ -382,6 +383,8 @@ export default function App() {
         return <PurchasingPage onAsk={openCopilotAndAsk} onNotify={notify} />;
       case "inventory":
         return <InventoryPage onAsk={openCopilotAndAsk} onNotify={notify} />;
+      case "inventory-intelligence":
+        return <InventoryIntelligencePage onNotify={notify} onOpenAudit={() => setPage("audit")} />;
       case "parties":
         return <PartiesPage onAsk={openCopilotAndAsk} onNotify={notify} />;
       case "products":
@@ -523,6 +526,7 @@ export default function App() {
 }
 
 export type { CopilotMessage };
+
 
 
 

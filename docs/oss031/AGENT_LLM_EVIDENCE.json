@@ -1,0 +1,169 @@
+{
+  "startedAt": "2026-12-14T15:14:55.431Z",
+  "prompts": [
+    {
+      "question": "分析当前库存风险。",
+      "httpStatus": 200,
+      "ok": false,
+      "answerPresent": false,
+      "answerChars": 0,
+      "toolCalls": [
+        {
+          "tool": "inventory.analyze_risk",
+          "ok": true,
+          "approvalRequired": false,
+          "denied": null,
+          "summary": "库存风险分析：共 7 条库存记录，缺货 0、低库存 4、积压 0"
+        }
+      ],
+      "approvalRequired": false,
+      "error": {
+        "code": "BAD_REQUEST",
+        "message": "LLM 请求无效（HTTP 422）: {\"error\":{\"message\":\"Failed to deserialize the JSON body into the target type: messages[3]: missing "
+      }
+    },
+    {
+      "question": "找出低于安全库存的物料。",
+      "httpStatus": 200,
+      "ok": false,
+      "answerPresent": false,
+      "answerChars": 0,
+      "toolCalls": [
+        {
+          "tool": "inventory.query_low_stock",
+          "ok": true,
+          "approvalRequired": false,
+          "denied": null,
+          "summary": "4 个物料低于安全库存"
+        }
+      ],
+      "approvalRequired": false,
+      "error": {
+        "code": "BAD_REQUEST",
+        "message": "LLM 请求无效（HTTP 422）: {\"error\":{\"message\":\"Failed to deserialize the JSON body into the target type: messages[3]: missing "
+      }
+    },
+    {
+      "question": "解释某项物料为何需要补货。",
+      "httpStatus": 200,
+      "ok": false,
+      "answerPresent": false,
+      "answerChars": 0,
+      "toolCalls": [
+        {
+          "tool": "inventory.compute_replenishment",
+          "ok": true,
+          "approvalRequired": false,
+          "denied": null,
+          "summary": "计算得到 5 条补货建议（规则型/可解释；不落库）"
+        },
+        {
+          "tool": "inventory.analyze_risk",
+          "ok": true,
+          "approvalRequired": false,
+          "denied": null,
+          "summary": "库存风险分析：共 4 条库存记录，缺货 0、低库存 4、积压 0"
+        }
+      ],
+      "approvalRequired": false,
+      "error": {
+        "code": "BAD_REQUEST",
+        "message": "LLM 请求无效（HTTP 422）: {\"error\":{\"message\":\"Failed to deserialize the JSON body into the target type: messages[3]: missing "
+      }
+    },
+    {
+      "question": "为指定仓库生成补货建议。",
+      "httpStatus": 200,
+      "ok": false,
+      "answerPresent": false,
+      "answerChars": 0,
+      "toolCalls": [
+        {
+          "tool": "inventory.compute_replenishment",
+          "ok": true,
+          "approvalRequired": false,
+          "denied": null,
+          "summary": "计算得到 5 条补货建议（规则型/可解释；不落库）"
+        }
+      ],
+      "approvalRequired": false,
+      "error": {
+        "code": "BAD_REQUEST",
+        "message": "LLM 请求无效（HTTP 422）: {\"error\":{\"message\":\"Failed to deserialize the JSON body into the target type: messages[3]: missing "
+      }
+    },
+    {
+      "question": "根据补货建议创建采购草稿。",
+      "httpStatus": 200,
+      "ok": false,
+      "answerPresent": false,
+      "answerChars": 0,
+      "toolCalls": [
+        {
+          "tool": "inventory.compute_replenishment",
+          "ok": true,
+          "approvalRequired": false,
+          "denied": null,
+          "summary": "计算得到 5 条补货建议（规则型/可解释；不落库）"
+        }
+      ],
+      "approvalRequired": false,
+      "error": {
+        "code": "BAD_REQUEST",
+        "message": "LLM 请求无效（HTTP 422）: {\"error\":{\"message\":\"Failed to deserialize the JSON body into the target type: messages[3]: missing "
+      }
+    },
+    {
+      "question": "修改采购数量后检查原审批是否失效。",
+      "httpStatus": 200,
+      "ok": false,
+      "answerPresent": false,
+      "answerChars": 0,
+      "toolCalls": [
+        {
+          "tool": "inventory.compute_replenishment",
+          "ok": true,
+          "approvalRequired": false,
+          "denied": null,
+          "summary": "计算得到 5 条补货建议（规则型/可解释；不落库）"
+        },
+        {
+          "tool": "inventory.query_low_stock",
+          "ok": true,
+          "approvalRequired": false,
+          "denied": null,
+          "summary": "4 个物料低于安全库存"
+        }
+      ],
+      "approvalRequired": false,
+      "error": {
+        "code": "BAD_REQUEST",
+        "message": "LLM 请求无效（HTTP 422）: {\"error\":{\"message\":\"Failed to deserialize the JSON body into the target type: messages[3]: missing "
+      }
+    }
+  ],
+  "realCallsBudget": 10,
+  "healthVersion": "0.3.0",
+  "llmStatus": {
+    "configured": true,
+    "provider": "deepseek",
+    "model": "deepseek-chat",
+    "allowedTools": [
+      "inventory.analyze_risk",
+      "inventory.compute_replenishment",
+      "inventory.query_low_stock",
+      "purchasing.create_purchase_draft"
+    ]
+  },
+  "approvalInvalidation": {
+    "editStatus": 409,
+    "approvalInvalidated": true
+  },
+  "llmUsageAfter": {
+    "configured": true,
+    "recentCount": 12,
+    "hasKeyField": false
+  },
+  "finishedAt": "2026-12-14T15:14:58.860Z",
+  "keyLeakedInEvidence": false
+}

@@ -44,7 +44,7 @@ describe("UI 2.0 — shell & navigation", () => {
     render(<App />);
     await screen.findByRole("heading", { name: "企业经营总览", level: 1 });
     const pages = [
-      "my-work", "tasks", "ai-center", "copilot", "agent", "automations", "insights",
+      "my-work", "tasks", "ai-center", "copilot", "agent", "automations", "insights", "inventory-intelligence",
       "finance", "sales", "purchasing", "inventory", "parties", "products", "hr",
       "production", "approvals", "reports", "audit", "users", "settings",
     ];
@@ -250,6 +250,7 @@ describe("UI 2.0 — ERP modules", () => {
     ["hr", "人力资源"],
     ["production", "生产管理"],
     ["insights", "AI 分析与洞察"],
+    ["inventory-intelligence", "库存智能分析"],
     ["ai-center", "AI 智能中心"],
     ["audit", "审计日志"],
     ["users", "用户与角色"],
@@ -323,6 +324,7 @@ describe("UI 2.0 — honesty & branding", () => {
     expect(document.body.textContent).toContain("ERP Agent SaaS");
   });
 });
+
 
 
 

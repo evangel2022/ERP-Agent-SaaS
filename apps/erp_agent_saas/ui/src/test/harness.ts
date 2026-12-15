@@ -39,9 +39,12 @@ function defaultPayload(path: string, _method?: string): unknown {
       ],
     };
   }
+  if (path === "/api/health") {
+    return { ok: true, service: "erp-agent-saas-api", version: "0.3.4", time: "2026-12-15T00:00:00.000Z" };
+  }
   if (path === "/api/meta") {
     return {
-      name: "ERP Agent SaaS", version: "0.2.1", authRequired: true, llmProvider: "none",
+      name: "ERP Agent SaaS", version: "0.3.4", authRequired: true, llmProvider: "none",
       implemented: { production: true, hr: true, financialStatements: true, automationRules: true, notifications: true, search: true }, notImplemented: { payments: "永久禁止", tlsMfa: "未实现" },
     };
   }
@@ -132,9 +135,40 @@ function defaultPayload(path: string, _method?: string): unknown {
     };
   }
   if (path === "/api/audit") {
+    const integrity = {
+      tenantId: "t1",
+      statuses: ["CHAIN_VALID", "HISTORY_UNKNOWN", "RECOVERY_RECORDED"],
+      flags: { CHAIN_VALID: true, HISTORY_COMPLETE: false, HISTORY_UNKNOWN: true, INTEGRITY_BROKEN: false, RECOVERY_RECORDED: true },
+      chain: { ok: true, checked: 1 },
+      historyNote: "当前链可验证（CHAIN_VALID），但历史完整性未知（HISTORY_UNKNOWN）。",
+      recoveryEvents: [{
+        id: "se1", scope: "global", chainSeq: 1, eventType: "DATABASE_RECOVERY", occurredAt: now(),
+        actor: "admin@northwind.local", actorKind: "admin", recoveryOperation: "delete_audit_window",
+        reason: "事故恢复", affectedScope: "audit_events ts>=...", evidenceReference: "docs/oss032-post-audit-001/INCIDENT_TIMELINE.md",
+        integrityStatus: "HISTORY_UNKNOWN",
+      }],
+      systemChain: { scope: "global", ok: true, rows: 1 },
+    };
     return {
       events: [{ id: "e1", ts: now(), seq: 1, actor: "system", actorKind: "system", event: "SEED_COMPLETED", object: null, detail: null, hash: "GENESIS" }],
       chain: { ok: true, checked: 1 },
+      integrity,
+    };
+  }
+  if (path === "/api/audit/integrity") {
+    return {
+      tenantId: "t1",
+      statuses: ["CHAIN_VALID", "HISTORY_UNKNOWN", "RECOVERY_RECORDED"],
+      flags: { CHAIN_VALID: true, HISTORY_COMPLETE: false, HISTORY_UNKNOWN: true, INTEGRITY_BROKEN: false, RECOVERY_RECORDED: true },
+      chain: { ok: true, checked: 1 },
+      historyNote: "当前链可验证（CHAIN_VALID），但历史完整性未知（HISTORY_UNKNOWN）。",
+      recoveryEvents: [{
+        id: "se1", scope: "global", chainSeq: 1, eventType: "DATABASE_RECOVERY", occurredAt: now(),
+        actor: "admin@northwind.local", actorKind: "admin", recoveryOperation: "delete_audit_window",
+        reason: "事故恢复", affectedScope: "audit_events ts>=...", evidenceReference: "docs/oss032-post-audit-001/INCIDENT_TIMELINE.md",
+        integrityStatus: "HISTORY_UNKNOWN",
+      }],
+      systemChain: { scope: "global", ok: true, rows: 1 },
     };
   }
   if (path === "/api/users") {
@@ -192,6 +226,86 @@ function defaultPayload(path: string, _method?: string): unknown {
     };
   }
   if (path === "/api/inventory/movements") return { movements: [] };
+  // ---- OSS 0.3.0 inventory intelligence
+  if (path === "/api/inventory/intelligence/risk") {
+    const item = {
+      productId: "p1", warehouseId: "w1", sku: "PRD-1001", name: "伺服电机", category: "机电", unit: "台",
+      onHand: 5, allocated: 0, available: 5, onHandOnly: 5, reorderPoint: 10, inTransit: 0,
+      safetyStock: 10, netDemand: 5, suggestedQty: 5, minOrderQty: 1, packMultiple: 1,
+      leadDays: 7, recentDemandQty: null, demandWindowDays: null, demandBasis: "rule", risk: "low",
+      reasons: { safetyStock: "assumption", minOrderQty: "assumption", packMultiple: "assumption", inTransit: "verified", decision: "rule-based" },
+      basis: [
+        { key: "onHand", label: "现有库存", value: 5, provenance: "verified", note: "stock_balances.on_hand" },
+        { key: "available", label: "可用库存", value: 5, provenance: "verified", note: "现有库存 - 已分配 + 在途" },
+        { key: "safetyStock", label: "安全库存", value: 10, provenance: "assumption", note: "回退：使用 reorder_point" },
+        { key: "netDemand", label: "净需求", value: 5, provenance: "verified", note: "预测需求 + 安全库存 - 可用库存" },
+      ],
+      budgetEstimateYuan: null, budgetEstimateProvenance: "missing", missing: ["缺少足够历史需求数据（按规则型补货计算）"],
+    };
+    return {
+      generatedAt: now(), dataSources: ["stock_balances", "products", "warehouses"], assumptions: ["未配置采购策略时使用系统假设"],
+      filters: { warehouseId: null, category: null, risk: null },
+      summary: { out_of_stock: 0, low: 1, excess: 0, ok: 0, unknown: 0, total: 1 },
+      items: [item],
+      riskLevels: [{ key: "low", label: "低库存", count: 1 }],
+      warehouses: [{ id: "w1", code: "WH-01", name: "华东主仓" }],
+    };
+  }
+  if (path === "/api/inventory/intelligence/replenishment") {
+    return {
+      generatedAt: now(), count: 1,
+      items: [{
+        productId: "p1", warehouseId: "w1", sku: "PRD-1001", name: "伺服电机", category: "机电", unit: "台",
+        onHand: 5, allocated: 0, available: 5, onHandOnly: 5, reorderPoint: 10, inTransit: 0,
+        safetyStock: 10, netDemand: 5, suggestedQty: 5, minOrderQty: 1, packMultiple: 1,
+        leadDays: 7, recentDemandQty: null, demandWindowDays: null, demandBasis: "rule", risk: "low",
+        reasons: { safetyStock: "assumption", minOrderQty: "assumption", packMultiple: "assumption", inTransit: "verified", decision: "rule-based" },
+        basis: [
+          { key: "onHand", label: "现有库存", value: 5, provenance: "verified" },
+          { key: "available", label: "可用库存", value: 5, provenance: "verified" },
+          { key: "safetyStock", label: "安全库存", value: 10, provenance: "assumption" },
+          { key: "netDemand", label: "净需求", value: 5, provenance: "verified" },
+        ],
+        budgetEstimateYuan: null, budgetEstimateProvenance: "missing", missing: [],
+      }],
+    };
+  }
+  if (path === "/api/agent/llm/status") {
+    return { configured: true, provider: "deepseek", model: "deepseek-chat", maxOutputTokens: 512, timeoutMs: 30000, allowedTools: ["inventory.analyze_risk"], note: "mock" };
+  }
+  if (path === "/api/agent/llm/analyze") {
+    return {
+      ok: true, configured: true, provider: "deepseek", model: "deepseek-chat",
+      answer: "依据工具返回：当前有 4 个低库存物料，建议按补货建议生成采购草稿并提交人工审批。",
+      toolCalls: [{ tool: "inventory.analyze_risk", ok: true, approvalRequired: false, denied: null, summary: "库存风险分析：低库存 4" }],
+      approvalRequired: false, error: null,
+    };
+  }  if (path === "/api/inventory/intelligence/policies") return { policies: [] };
+  if (path === "/api/inventory/drafts") {
+    return {
+      drafts: [{
+        id: "drf1", number: "DRF-2026-0001", supplierId: "s1", supplierName: "华东钢材供应",
+        warehouseId: "w1", warehouseCode: "WH-01", status: "draft", currency: "CNY",
+        total: 100, totalCents: 10000, pricingComplete: true, note: null, approvalId: null,
+        approvalDigest: null, purchaseOrderId: null, result: null, error: null,
+        createdBy: "admin@northwind.local", createdAt: now(), updatedAt: now(), executedAt: null,
+        items: [{ id: "i1", productId: "p1", sku: "PRD-1001", productName: "伺服电机", qty: 1, unitPrice: 100, unitPriceCents: 10000, amount: 100, amountCents: 10000, pricingStatus: "quoted", note: null }],
+      }],
+      counts: { draft: 1 },
+    };
+  }
+  if (path.startsWith("/api/inventory/drafts/")) {
+    return {
+      draft: {
+        id: "drf1", number: "DRF-2026-0001", supplierId: "s1", supplierName: "华东钢材供应",
+        warehouseId: "w1", warehouseCode: "WH-01", status: "draft", currency: "CNY",
+        total: 100, totalCents: 10000, pricingComplete: true, note: null, approvalId: null,
+        approvalDigest: null, purchaseOrderId: null, result: null, error: null,
+        createdBy: "admin@northwind.local", createdAt: now(), updatedAt: now(), executedAt: null,
+        items: [{ id: "i1", productId: "p1", sku: "PRD-1001", productName: "伺服电机", qty: 1, unitPrice: 100, unitPriceCents: 10000, amount: 100, amountCents: 10000, pricingStatus: "quoted", note: null }],
+      },
+    };
+  }
   if (path === "/api/sales/orders") {
     return {
       orders: [{ id: "so1", number: "SO-2026-0001", customerId: "c1", customerName: "Horizon Retail", status: "draft", currency: "CNY", total: 9000, orderDate: now().slice(0, 10), createdAt: now() }],
@@ -323,6 +437,12 @@ export function installTestAuth(): void {
     JSON.stringify({ id: "u1", email: "admin@northwind.local", name: "张雷", role: "admin" }),
   );
 }
+
+
+
+
+
+
 
 
 

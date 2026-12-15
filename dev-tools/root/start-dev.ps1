@@ -1,3 +1,7 @@
+# OSS 0.3.3 (P2): dev bootstrap — runs migrate+seed on the REAL project DB and starts
+# real services on 8787/5180. Explicit opt-in required (pass -AllowRealStack).
+param([switch]$AllowRealStack)
+if (-not $AllowRealStack) { Write-Error "[dev-tools] refused: start-dev.ps1 operates the real DB and real services; pass -AllowRealStack to run."; exit 3 }
 # ERP Agent SaaS — start the whole stack locally (Windows PowerShell)
 #
 #   .\scripts\start-dev.ps1
@@ -44,3 +48,4 @@ Start-Sleep -Seconds 2
 Write-Host ""
 Write-Host "Open: http://127.0.0.1:5180/" -ForegroundColor Green
 Write-Host "Login: admin@northwind.local / admin12345"
+

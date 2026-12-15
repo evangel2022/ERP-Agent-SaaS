@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertOctagon, Check, CheckCircle2, Clock, Fingerprint, History, Lock, RefreshCw, ShieldCheck, UserCog, X, XCircle } from "lucide-react";
 import { approvalApi, auditApi, authApi, usersApi } from "../../lib/api";
 import type {
-  Approval, AuditEvent, MetaResponse, SessionUser, TenantInfo, UserRow,
+  Approval, AuditEvent, AuditIntegrityResponse, MetaResponse, SessionUser, TenantInfo, UserRow,
 } from "../../lib/api";
 import { ApiError } from "../../lib/http";
 import { Column, DataTable, Drawer, FilterBar, Modal, Tabs } from "../../components/ui/DataTable";
@@ -523,6 +523,7 @@ export function ApprovalsPage({
 export function AuditPage() {
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [chain, setChain] = useState<{ ok: boolean; checked: number; brokenAt?: number } | null>(null);
+  const [integrity, setIntegrity] = useState<AuditIntegrityResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -537,6 +538,7 @@ export function AuditPage() {
       const res = await auditApi.list(200);
       setEvents(res.events ?? []);
       setChain(res.chain ?? null);
+      setIntegrity(res.integrity ?? null);
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -596,6 +598,43 @@ export function AuditPage() {
           </span>
         </div>
       </div>
+
+      {/* OSS 0.3.3 — audit integrity: independent 5-state flags (never one boolean) */}
+      {integrity ? (
+        <section className="card" style={{ marginTop: 12 }} data-testid="audit-integrity">
+          <div className="card__body">
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <b style={{ fontSize: 12.5 }}>审计完整性</b>
+              {integrity.flags.CHAIN_VALID ? <span className="badge badge--success">CHAIN_VALID · 当前链可验证</span> : <span className="badge badge--danger">CHAIN_VALID=false</span>}
+              {integrity.flags.HISTORY_COMPLETE ? <span className="badge badge--success">HISTORY_COMPLETE · 历史完整</span> : <span className="badge badge--neutral">HISTORY_COMPLETE=false</span>}
+              {integrity.flags.HISTORY_UNKNOWN ? <span className="badge badge--warning">HISTORY_UNKNOWN · 历史完整性未知</span> : null}
+              {integrity.flags.INTEGRITY_BROKEN ? <span className="badge badge--danger">INTEGRITY_BROKEN · 发现完整性异常</span> : <span className="badge badge--neutral">INTEGRITY_BROKEN=false</span>}
+              {integrity.flags.RECOVERY_RECORDED ? <span className="badge badge--info">RECOVERY_RECORDED · 存在恢复事件</span> : <span className="badge badge--neutral">RECOVERY_RECORDED=false</span>}
+            </div>
+            <div className="muted" style={{ fontSize: 11.5, marginTop: 6 }}>{integrity.historyNote}</div>
+            {integrity.recoveryEvents?.length ? (
+              <div style={{ marginTop: 8 }}>
+                <div className="muted" style={{ fontSize: 11.5, marginBottom: 4 }}>恢复/维护事件（独立系统事件账本，不进入业务审计链）</div>
+                <table className="table table--compact">
+                  <thead><tr><th>时间</th><th>类型</th><th>操作</th><th>范围</th><th>证据</th><th>操作者</th></tr></thead>
+                  <tbody>
+                    {integrity.recoveryEvents.map((ev) => (
+                      <tr key={ev.id}>
+                        <td className="mono" style={{ fontSize: 11 }}>{fmtTime(ev.occurredAt)}</td>
+                        <td><span className="badge badge--neutral">{ev.eventType}</span></td>
+                        <td className="mono" style={{ fontSize: 11 }}>{ev.recoveryOperation ?? "—"}</td>
+                        <td className="muted" style={{ fontSize: 11 }}>{ev.affectedScope ?? "—"}</td>
+                        <td className="muted" style={{ fontSize: 11 }}>{ev.evidenceReference ?? "—"}</td>
+                        <td className="mono" style={{ fontSize: 11 }}>{ev.actor}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       <section className="card">
         <div className="card__body">

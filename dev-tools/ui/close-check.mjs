@@ -7,6 +7,12 @@
  * X button and via the robot toggle, and asserts that the element is actually
  * removed from layout (computed display === "none", zero bounding box).
  */
+// OSS 0.3.3 (P2): this dev tool targets the REAL local services (127.0.0.1:5180 / 8787).
+// It is NOT a test tool and is NOT shipped in the RC. Explicit opt-in required.
+if (!process.argv.includes("--allow-real-service")) {
+  console.error("[dev-tools] refused: this script connects to the REAL local services (127.0.0.1:5180/8787) and may change data; pass --allow-real-service to run.");
+  process.exit(3);
+}
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -171,3 +177,5 @@ async function main() {
 }
 
 main().catch((e) => { console.error("check failed:", e.message); process.exit(2); });
+
+

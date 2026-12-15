@@ -71,3 +71,13 @@ describe("OSS 0.2.1 — simple login", () => {
     }
   });
 });
+
+describe("OSS 0.3.4 — version display on login page", () => {
+  it("shows the API version from public /api/health", async () => {
+    render(<LoginPage onLoggedIn={vi.fn()} />);
+    await waitFor(() => expect(document.body.textContent).toContain("版本"));
+    const el = document.querySelector('[data-testid="login-version"]');
+    expect(el).toBeTruthy();
+    expect(el!.textContent).toContain("v0.3.4");
+  });
+});

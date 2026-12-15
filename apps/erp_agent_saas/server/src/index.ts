@@ -32,6 +32,10 @@ import { registerNotificationRoutes } from "./routes/notifications.js";
 import { registerSearchRoutes } from "./routes/search.js";
 import { registerReportRoutes } from "./routes/reports.js";
 import { registerAiRoutes } from "./routes/ai.js";
+import { registerInventoryIntelligenceRoutes } from "./routes/inventory-intelligence.js";
+import { registerAgentLlmRoutes } from "./routes/agent-llm.js";
+import { registerSupplierQuoteRoutes } from "./routes/supplier-quotes.js";
+import { registerSystemEventRoutes } from "./routes/system-events.js";
 
 function bootstrap(): void {
   getDb();
@@ -54,6 +58,10 @@ function bootstrap(): void {
   registerNotificationRoutes();
   registerSearchRoutes();
   registerAiRoutes();
+  registerInventoryIntelligenceRoutes();
+  registerAgentLlmRoutes();
+  registerSupplierQuoteRoutes();
+  registerSystemEventRoutes();
   const recovered = recoverInterruptedRuns();
   if (recovered > 0) log.warn("recovered interrupted agent runs", { count: recovered });
 }
@@ -104,4 +112,7 @@ if (command === "migrate") {
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
 }
+
+
+
 

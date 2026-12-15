@@ -5,6 +5,12 @@
  *
  * Run: node scripts/screenshots.mjs
  */
+// OSS 0.3.3 (P2): this dev tool targets the REAL local services (127.0.0.1:5180 / 8787).
+// It is NOT a test tool and is NOT shipped in the RC. Explicit opt-in required.
+if (!process.argv.includes("--allow-real-service")) {
+  console.error("[dev-tools] refused: this script connects to the REAL local services (127.0.0.1:5180/8787) and may change data; pass --allow-real-service to run.");
+  process.exit(3);
+}
 import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,7 +49,7 @@ async function main() {
   const { readFileSync } = await import("node:fs");
   const { join, dirname } = await import("node:path");
   const { fileURLToPath } = await import("node:url");
-  const serverRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "server");
+  const serverRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "apps", "erp_agent_saas", "server");
   const btxt = readFileSync(join(serverRoot, "data", "bootstrap-credentials.txt"), "utf8");
   const adminPw = /^admin=(.+)$/m.exec(btxt)?.[1]?.trim();
   if (!adminPw) throw new Error("bootstrap credentials missing");
@@ -138,6 +144,9 @@ async function main() {
 }
 
 main().catch((e) => { console.error("screenshot failed:", e.message); process.exit(1); });
+
+
+
 
 
 
